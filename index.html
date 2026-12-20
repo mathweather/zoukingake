@@ -803,23 +803,42 @@ function drawCrawl(c,x,y,s,look,face,t,o){
   c.save(); c.translate(x,y); if(o.rot) c.rotate(o.rot); c.scale(face*s*(o.scale||1), s*(o.scale||1));
   if(o.pivot) c.translate(-0.43,0); // 雑巾の位置を中心にする（ターンの支点）
   c.lineCap='round'; c.lineJoin='round';
-  if(!o.noShadow){ c.fillStyle='rgba(0,0,0,.18)'; ell(c,-0.08,0.12,0.6,0.24); c.fill(); }
-  const k = o.still?0:Math.sin(t*16);
-  for(const sd of [-1,1]){
-    const ph=sd*k*0.05;
-    c.strokeStyle=SKIN_D; c.lineWidth=0.1; ln(c,-0.42,sd*0.1,-0.62+ph,sd*0.15);
-    c.strokeStyle='#fff'; c.lineWidth=0.11; ln(c,-0.6+ph,sd*0.15,-0.68+ph,sd*0.16);
-    c.strokeStyle='#3c8a5a'; c.lineWidth=0.03; ln(c,-0.63+ph,sd*0.1,-0.63+ph,sd*0.21);
-    c.fillStyle='#ececec'; ell(c,-0.75+ph,sd*0.16,0.08,0.065); c.fill(); c.strokeStyle='#888'; c.lineWidth=0.015; c.stroke();
+  // 動きの周期：左右の脚で交互に床を蹴る
+  const T = o.still?0:t*12;
+  const k = o.still?0:Math.sin(T*2);          // 蹴るたびの小さな揺れ
+  const sway = o.still?0:Math.sin(T)*0.08;     // おしりの左右の揺れ
+  if(!o.noShadow){ // 影：蹴りに合わせて形と位置が少し変わる
+    const sw=1+0.07*k; c.fillStyle='rgba(0,0,0,.2)';
+    ell(c,-0.14+0.03*k,0.13+sway*0.4,0.62*sw,0.22/sw); c.fill();
   }
-  c.fillStyle=shortsColor(look); rr(c,-0.52,-0.2,0.22,0.4,0.08); c.fill();
+  // 下半身（おしりと脚）
+  c.save(); c.translate(-0.25,0); c.rotate(sway); c.translate(0.25,0);
+  for(const sd of [-1,1]){
+    const ph = T + (sd>0?0:Math.PI);
+    const ext = o.still?0.6:(Math.sin(ph)+1)/2;  // 1＝後ろにのばして蹴る 0＝ひざを曲げて前へ
+    const hx=-0.44, hy=sd*0.1;
+    const kx=-0.5-0.15*ext, ky=sd*(0.26-0.12*ext);
+    const fx=-0.6-0.27*ext, fy=sd*(0.2-0.05*ext);
+    c.strokeStyle=SKIN_D; c.lineWidth=0.1; c.beginPath(); c.moveTo(hx,hy); c.lineTo(kx,ky); c.lineTo(fx,fy); c.stroke();
+    const dx=fx-kx, dy=fy-ky, dl=Math.hypot(dx,dy)||1, ux=dx/dl, uy=dy/dl;
+    c.strokeStyle='#fff'; c.lineWidth=0.11; ln(c,fx-ux*0.05,fy-uy*0.05,fx+ux*0.02,fy+uy*0.02);
+    c.save(); c.translate(fx+ux*0.08,fy+uy*0.08); c.rotate(Math.atan2(uy,ux));
+    c.fillStyle='#ececec'; ell(c,0,0,0.08,0.06); c.fill(); c.strokeStyle='#888'; c.lineWidth=0.015; c.stroke();
+    c.strokeStyle='#3c8a5a'; c.lineWidth=0.025; ln(c,-0.03,-0.05,-0.03,0.05);
+    c.restore();
+  }
+  c.fillStyle=shortsColor(look); rr(c,-0.54,-0.2,0.24,0.4,0.08); c.fill();
+  c.restore();
+  // 上半身は、おしりと反対に少しひねる
+  c.save(); c.translate(-0.1,0); c.rotate(-sway*0.5); c.translate(0.1,0);
   const sc = colorHex(look.color);
   c.fillStyle=sc; ell(c,-0.17,0,0.24,0.21); c.fill(); c.strokeStyle='rgba(0,0,0,.25)'; c.lineWidth=0.02; c.stroke();
   c.strokeStyle= look.color==='white' ? '#e0663c' : '#fff'; c.lineWidth=0.035; c.beginPath(); c.arc(-0.17,0,0.17,-0.6,0.6); c.stroke();
   for(const sd of [-1,1]){
     c.strokeStyle=sc; c.lineWidth=0.11; ln(c,-0.02,sd*0.15,0.08,sd*0.15);
-    c.strokeStyle=SKIN; c.lineWidth=0.08; ln(c,0.06,sd*0.15,0.33+sd*k*0.03,sd*0.13);
+    c.strokeStyle=SKIN; c.lineWidth=0.08; ln(c,0.06,sd*0.15,0.33+k*0.015,sd*0.13);
   }
+  c.restore();
   if(!o.noRag){
     c.save(); c.translate(0.42+k*0.02,0); c.rotate(k*0.04);
     c.fillStyle='#fbfbf6'; rr(c,-0.12,-0.31,0.25,0.62,0.05); c.fill(); c.strokeStyle='#9aa'; c.lineWidth=0.018; c.stroke();
@@ -827,7 +846,7 @@ function drawCrawl(c,x,y,s,look,face,t,o){
     c.restore();
     c.fillStyle=SKIN; ell(c,0.37,-0.13,0.055,0.05); c.fill(); ell(c,0.37,0.13,0.055,0.05); c.fill();
   }
-  headSide(c,0.12,-0.02,0.21,look,o);
+  headSide(c,0.12,-0.02-sway*0.15,0.21*(1+0.02*k),look,o);
   c.restore();
 }
 // 立っている子（正面）
@@ -905,7 +924,8 @@ const NPC_LOOKS = [
 let scene='title', G=null, lvIdx=0, cdT=0, cdStep=-1, cdFast=false, goT=0, failT=0, clearT=0, clearInfo=null;
 const KID = 0.62;        // 雑巾がけの子の大きさ（1マスに対して）
 const TURN_DUR = 0.26;   // ターンの動きの長さ（秒）
-let turnFx = null;       // ターン中の見た目 {t, old, sigma}
+let turnFx = null;       // ターン中の見た目
+let trail = [];          // 雑巾のあとの、ぬれた跡
 let particles=[], drops=[], lastTime=performance.now(), menuT=0, prevScene=null;
 const $ = id=>document.getElementById(id);
 const SCREENS=['title','howto','levels','chara','settings','pause','fail','clear'];
@@ -915,7 +935,7 @@ function setHud(on){ $('hud').classList.toggle('show',on); $('btnPause').classLi
 function goTitle(){ scene='title'; G=null; layoutFor(parseLevel(5)); show('title'); setHud(false); SND.playSong('menu'); }
 function goLevels(){ scene='levels'; G=null; layoutFor(parseLevel(5)); renderLevels(); show('levels'); setHud(false); SND.playSong('menu'); }
 function startLevel(i){
-  lvIdx=i; G=newGame(i); layoutFor(G.L); particles=[]; drops=[]; turnFx=null;
+  lvIdx=i; G=newGame(i); layoutFor(G.L); particles=[]; drops=[]; turnFx=null; trail=[];
   scene='countdown'; cdT=0; cdStep=-1; cdFast=false; goT=0;
   show(null); setHud(true); updateHud();
   SND.stopSong(); SND.song=null;
@@ -951,6 +971,7 @@ function update(dt){
   } else if(scene==='play'){
     goT=Math.max(0,goT-dt);
     if(turnFx){ turnFx.t+=dt; if(turnFx.t>=TURN_DUR) turnFx=null; }
+    { const lt=trail[trail.length-1]; if(!lt || Math.abs(lt.x-G.x)>0.05 || lt.y!==G.y+0.5) trail.push({x:G.x, y:G.y+0.5, t:menuT}); while(trail.length && menuT-trail[0].t>1.4) trail.shift(); }
     const prevCount=G.wipedCount;
     step(G, Math.min(dt,0.05));
     if(G.wipeLog.length){
@@ -960,13 +981,14 @@ function update(dt){
     if(prevCount!==G.wipedCount && G.L.total-G.wipedCount<=5) SND.tempoMul=1.15;
     updateHud();
     if(G.status!=='play') $('btnPause').classList.remove('show');
-    if(G.status==='crash'){ scene='fail'; failT=0; SND.stopSong(); SND.crash(); spawnBlood(); }
+    if(G.status==='crash'){ scene='fail'; failT=0; SND.stopSong(); SND.crash(); spawnBlood(); initFall3D(); }
     else if(G.status==='clear'){ onClear(); }
   } else if(scene==='fail'){
     failT += dt;
     const sdt = (failT>FLY_A && failT<FLY_B) ? dt*0.35 : dt; // スローモーション
     for(const d of drops){ if(!d.rest){ const dt=sdt; d.vy+=9*dt; d.x+=d.vx*dt; d.y+=d.vy*dt; d.z-=d.vz*dt; d.vz-=6*dt; if(d.z<=0){ d.z=0; d.rest=true; } } }
-    if(failT>=4 && !$('fail').classList.contains('show')) show('fail');
+    if(failT>=CUT3D) updateFall3D(dt);
+    if(failT>=FAIL_LEN && !$('fail').classList.contains('show')) show('fail');
   } else if(scene==='clearAnim'){
     clearT += dt;
     if(clearT>0.15 && clearT<1.3 && Math.random()<0.6){ spawnSparkle(Math.random()*G.L.W, Math.random()*G.L.H, 1); }
@@ -1011,6 +1033,17 @@ function showClearPanel(){
 /* ---------- 描画 ---------- */
 function draw(){
   ctx.setTransform(DPR,0,0,DPR,0,0);
+  if(scene==='fail' && F3 && failT>=CUT3D){
+    // 失敗：斜めから見た立体風の場面で、スローモーション
+    drawFall3D();
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+    const t=failT, bar = t<FAIL_LEN-1.0 ? 1 : Math.max(0,1-(t-(FAIL_LEN-1.0))/0.7);
+    if(bar>0){ ctx.fillStyle='rgba(0,0,0,.85)'; const bh=VH*0.09*bar; ctx.fillRect(0,0,VW,bh); ctx.fillRect(0,VH-bh,VW,bh); }
+    const fl=1-(t-CUT3D)/0.3; if(fl>0){ ctx.fillStyle=`rgba(255,255,255,${0.8*fl})`; ctx.fillRect(0,0,VW,VH); }
+    if(t<FAIL_LEN-1.0){ ctx.font=`bold ${Math.max(11,VH*0.035)}px sans-serif`; ctx.fillStyle='rgba(255,255,255,.75)'; ctx.textAlign='right'; ctx.textBaseline='middle';
+      ctx.fillText('▶▶ スロー', VW-14, VH*0.045*bar); ctx.textAlign='left'; }
+    return;
+  }
   const cam = failCam(); // 失敗したときはカメラが寄る
   if(cam){
     const tx=VW/2-cam.z*cam.fx, ty=VH/2-cam.z*cam.fy;
@@ -1071,6 +1104,8 @@ function drawGame(){
     if(u<1){ ctx.fillStyle=gr; ctx.fillRect(LAY.ox,LAY.oy,W*cs,H*cs); }
     ctx.fillStyle='rgba(255,255,240,.08)'; ctx.fillRect(LAY.ox,LAY.oy,W*cs,H*cs);
   }
+  // 雑巾のあとの、ぬれた跡（少しずつ乾いて消える）
+  for(const p of trail){ const a=1-(menuT-p.t)/1.4; if(a<=0) continue; ctx.fillStyle=`rgba(70,45,25,${0.17*a})`; ctx.fillRect(P(p.x)-cs*0.07, Q(p.y)-cs*KID*0.27, cs*0.14, cs*KID*0.54); }
   // 人たち（y 順）
   const actors=[];
   for(let y=0;y<H;y++) for(let x=0;x<W;x++) if(L.grid[y*W+x]==='S'){
@@ -1223,6 +1258,421 @@ function drawFall(){
   // 星がくるくる（着地のあと）
   if(failT>FLY_B){ for(let i=0;i<3;i++){ const a=failT*3+i*Math.PI*2/3; ctx.fillStyle='#ffd93d'; ctx.strokeStyle='#b88a00'; ctx.lineWidth=1;
     star(ctx,P(f.gx+Math.cos(a)*0.3),Q(f.gy-0.42+Math.sin(a)*0.1),cs*0.08,a); ctx.fill(); ctx.stroke(); } }
+}
+
+/* ---------- 失敗のときの立体風の場面（斜めから見る） ---------- */
+// 世界の座標：x＝横（マス）、z＝縦（行）、y＝高さ。床は y=0。
+const CUT3D = 0.32;        // この時間から立体風の場面に切りかえる
+const FAIL_LEN = 4.6;      // 失敗の演出の長さ（秒）
+let F3 = null;
+function v3(x,y,z){ return {x,y,z}; }
+function vsub(a,b){ return {x:a.x-b.x,y:a.y-b.y,z:a.z-b.z}; }
+function vdot(a,b){ return a.x*b.x+a.y*b.y+a.z*b.z; }
+function vcross(a,b){ return {x:a.y*b.z-a.z*b.y, y:a.z*b.x-a.x*b.z, z:a.x*b.y-a.y*b.x}; }
+function vnorm(a){ const l=Math.hypot(a.x,a.y,a.z)||1; return {x:a.x/l,y:a.y/l,z:a.z/l}; }
+function shade(hex,k){
+  const n=parseInt(hex.slice(1),16);
+  const f=v=>Math.max(0,Math.min(255,Math.round(v*k)));
+  return `rgb(${f(n>>16&255)},${f(n>>8&255)},${f(n&255)})`;
+}
+const LIGHT = vnorm(v3(0.35,1,0.55));
+
+/* --- カメラ --- */
+function camSet(e,t){
+  const f=vnorm(vsub(t,e)), r=vnorm(vcross(f,v3(0,1,0))), u=vcross(r,f);
+  F3.C={e,f,r,u,foc:Math.min(VH*1.05,VW*0.75)};
+}
+function toCam(p){ const C=F3.C, d=vsub(p,C.e); return {x:vdot(d,C.r), y:vdot(d,C.u), z:vdot(d,C.f)}; }
+function prj(q){ const s=F3.C.foc/q.z; return {x:VW/2+q.x*s, y:VH/2-q.y*s, s}; }
+const NEAR=0.08;
+// 多角形をカメラの前でだけ切り取って、画面の点にする
+function clipPoly(ws){
+  let q=ws.map(toCam), out=[];
+  for(let i=0;i<q.length;i++){
+    const a=q[i], b=q[(i+1)%q.length], ai=a.z>NEAR, bi=b.z>NEAR;
+    if(ai) out.push(a);
+    if(ai!==bi){ const t=(NEAR-a.z)/(b.z-a.z); out.push({x:a.x+(b.x-a.x)*t, y:a.y+(b.y-a.y)*t, z:NEAR}); }
+  }
+  if(out.length<3) return null;
+  return out.map(prj);
+}
+function fillPoly(ws,fill,stroke,lw){
+  const ps=clipPoly(ws); if(!ps) return;
+  ctx.beginPath(); ps.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)); ctx.closePath();
+  ctx.fillStyle=fill; ctx.fill();
+  if(stroke){ ctx.strokeStyle=stroke; ctx.lineWidth=lw||1; ctx.stroke(); }
+}
+function depthOf(p){ return toCam(p).z; }
+
+/* --- 物（机・いす・バケツなど） --- */
+// parts: 箱（ローカル座標）, legs: 脚の線
+function mkProp(kind,x,z,o){
+  return Object.assign({kind,x,z,y:0,yaw:0,tip:0,tipV:0,tipDir:0,vx:0,vz:0,wy:0,movable:true,parts:[],legs:[],hx:0.4,hz:0.3,top:0.78,bottom:0.6},o);
+}
+function propWorld(pr,p){ // ローカル点 → 世界
+  const cy=Math.cos(pr.yaw), sy=Math.sin(pr.yaw);
+  let x=p.x*cy-p.z*sy, z=p.x*sy+p.z*cy, y=p.y;
+  if(pr.tip>0.0001){
+    const ux=Math.cos(pr.tipDir), uz=Math.sin(pr.tipDir), ax=-uz, az=ux;
+    const e=pr.pivotE||0.3;
+    const qx=x-ux*e, qz=z-uz*e;               // たおれる角を中心にする
+    const s=qx*ux+qz*uz, w=qx*ax+qz*az;
+    const c=Math.cos(pr.tip), sn=Math.sin(pr.tip);
+    const s2=s*c+y*sn, y2=-s*sn+y*c;
+    x=ux*e+ux*s2+ax*w; z=uz*e+uz*s2+az*w; y=y2;
+  }
+  return v3(pr.x+x, pr.y+y, pr.z+z);
+}
+function boxCorners(pr,b){
+  const c=[];
+  for(const yy of [b.y0,b.y1]) for(const [xx,zz] of [[b.x0,b.z0],[b.x1,b.z0],[b.x1,b.z1],[b.x0,b.z1]]) c.push(propWorld(pr,v3(xx,yy,zz)));
+  return c;
+}
+const BOX_FACES=[[0,1,2,3],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]];
+function pushBoxItems(items,pr,b){
+  const c=boxCorners(pr,b);
+  const ctr={x:0,y:0,z:0}; c.forEach(p=>{ctr.x+=p.x/8;ctr.y+=p.y/8;ctr.z+=p.z/8;});
+  for(const f of BOX_FACES){
+    const ws=f.map(i=>c[i]);
+    const fc={x:(ws[0].x+ws[2].x)/2,y:(ws[0].y+ws[2].y)/2,z:(ws[0].z+ws[2].z)/2};
+    const n=vsub(fc,ctr);
+    if(vdot(n,vsub(F3.C.e,fc))<=0) continue;           // うら側の面は描かない
+    const k=0.72+0.38*Math.max(0,vdot(vnorm(n),LIGHT));
+    items.push({d:depthOf(fc)+0.001, f:()=>fillPoly(ws,shade(b.col,k),shade(b.col,k*0.8),1)});
+  }
+}
+function pushLineItem(items,a,b,col,w){
+  items.push({d:(depthOf(a)+depthOf(b))/2, f:()=>{
+    const qa=toCam(a), qb=toCam(b); if(qa.z<NEAR||qb.z<NEAR) return;
+    const pa=prj(qa), pb=prj(qb);
+    ctx.strokeStyle=col; ctx.lineWidth=Math.max(1,w*(pa.s+pb.s)/2); ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(pa.x,pa.y); ctx.lineTo(pb.x,pb.y); ctx.stroke();
+  }});
+}
+function deskProp(x,z,R){
+  const pr=mkProp('desk',x,z,{hx:0.42,hz:0.3,top:0.78,bottom:0.62,pivotE:0.3});
+  pr.parts.push({x0:-0.42,x1:0.42,y0:0.7,y1:0.78,z0:-0.3,z1:0.3,col:'#e8c48c'});
+  pr.parts.push({x0:-0.38,x1:0.38,y0:0.6,y1:0.7,z0:-0.26,z1:0.22,col:'#9aa0a6'});
+  for(const [lx,lz] of [[-0.38,-0.26],[0.38,-0.26],[0.38,0.26],[-0.38,0.26]]) pr.legs.push([v3(lx,0,lz),v3(lx,0.6,lz)]);
+  pr.yaw=(R()-0.5)*0.06;
+  return pr;
+}
+function chairProp(x,z,face){
+  const pr=mkProp('chair',x,z,{hx:0.22,hz:0.22,top:0.46,bottom:0.38,pivotE:0.22});
+  pr.parts.push({x0:-0.22,x1:0.22,y0:0.4,y1:0.46,z0:-0.22,z1:0.22,col:'#d9a35c'});
+  pr.parts.push({x0:-0.22,x1:0.22,y0:0.62,y1:0.86,z0:0.2*face-0.025,z1:0.2*face+0.025,col:'#d9a35c'});
+  for(const [lx,lz] of [[-0.2,-0.2],[0.2,-0.2],[0.2,0.2],[-0.2,0.2]]) pr.legs.push([v3(lx,0,lz),v3(lx,0.4,lz)]);
+  pr.legs.push([v3(-0.2,0.4,0.2*face),v3(-0.2,0.86,0.2*face)]); pr.legs.push([v3(0.2,0.4,0.2*face),v3(0.2,0.86,0.2*face)]);
+  return pr;
+}
+function staticBox(kind,x0,x1,z0,z1,h,col){
+  const pr=mkProp(kind,(x0+x1)/2,(z0+z1)/2,{movable:false,hx:(x1-x0)/2,hz:(z1-z0)/2,top:h,bottom:0});
+  pr.parts.push({x0:-(x1-x0)/2,x1:(x1-x0)/2,y0:0,y1:h,z0:-(z1-z0)/2,z1:(z1-z0)/2,col});
+  return pr;
+}
+
+/* --- 人形（体のつながりを点と棒であらわす） --- */
+const RD_NAMES=['head','lSh','rSh','lHip','rHip','lEl','rEl','lHa','rHa','lKn','rKn','lFt','rFt'];
+function buildRagdoll(x0,z0,d,look){
+  const S=0.85, P3={}, pts=[];
+  const put=(n,fx,y,sz,r)=>{ const p={n,x:x0+d*fx*S,y:y*S,z:z0+sz*S,px:0,py:0,pz:0,r}; p.px=p.x;p.py=p.y;p.pz=p.z; P3[n]=p; pts.push(p); };
+  put('head', 0.12,0.5, 0,0.13);
+  put('lSh',-0.06,0.46,-0.14,0.07); put('rSh',-0.06,0.46,0.14,0.07);
+  put('lHip',-0.48,0.58,-0.1,0.07); put('rHip',-0.48,0.58,0.1,0.07);
+  put('lEl', 0.1,0.26,-0.17,0.05); put('rEl', 0.1,0.26,0.17,0.05);
+  put('lHa', 0.3,0.05,-0.13,0.05); put('rHa', 0.3,0.05,0.13,0.05);
+  put('lKn',-0.55,0.16,-0.13,0.06); put('rKn',-0.55,0.16,0.13,0.06);
+  put('lFt',-0.88,0.07,-0.14,0.05); put('rFt',-0.88,0.07,0.14,0.05);
+  const sticks=[];
+  const link=(a,b,stiff)=>{ const A=P3[a],B=P3[b]; sticks.push({a:A,b:B,len:Math.hypot(A.x-B.x,A.y-B.y,A.z-B.z),k:stiff||1}); };
+  // 胴体（形がくずれないように全部つなぐ）
+  link('lSh','rSh'); link('lHip','rHip'); link('lSh','lHip'); link('rSh','rHip'); link('lSh','rHip'); link('rSh','lHip');
+  link('head','lSh'); link('head','rSh'); link('head','lHip',0.5); link('head','rHip',0.5);
+  // 手足
+  link('lSh','lEl'); link('lEl','lHa'); link('rSh','rEl'); link('rEl','rHa');
+  link('lHip','lKn'); link('lKn','lFt'); link('rHip','rKn'); link('rKn','rFt');
+  // ひじ・ひざが反対に折れすぎないように、ゆるくつなぐ
+  link('lSh','lHa',0.15); link('rSh','rHa',0.15); link('lHip','lFt',0.15); link('rHip','rFt',0.15);
+  return {P:P3, pts, sticks, look};
+}
+function rdKick(rd,names,vx,vy,vz,dt){ for(const n of names){ const p=rd.P[n]; p.px-=vx*dt; p.py-=vy*dt; p.pz-=vz*dt; } }
+
+/* --- 場面を作る --- */
+function initFall3D(){
+  const L=G.L, c=G.crash, d=c.dir, R=rng(99+L.idx*13);
+  const x0=c.x - d*0.35, z0=Math.max(0,Math.min(L.H-1,c.y))+0.5;
+  F3={t:0, simAcc:0, props:[], people:[], drops:[], splats:[], hitProps:new Set()};
+  // 机といす
+  for(let y=0;y<L.H;y++) for(let x=0;x<L.W;x++){
+    const ch=L.grid[y*L.W+x], cx=x+0.5, cz=y+0.5;
+    if(ch==='D'){
+      F3.props.push(deskProp(cx,cz-0.08,R));
+      const face = (y+1<L.H && L.grid[(y+1)*L.W+x]==='.') ? 1 : -1;
+      F3.props.push(chairProp(cx+(R()-0.5)*0.08, cz+face*0.36, face));
+    }
+    else if(ch==='T') F3.props.push(staticBox('teacher',x+0.02,x+0.98,y+0.15,y+0.85,0.82,'#8a5a36'));
+    else if(ch==='L') F3.props.push(staticBox('locker',x+0.04,x+0.96,y+0.05,y+0.95,1.5,'#9fb4c4'));
+    else if(ch==='K') F3.props.push(staticBox('cabinet',x+0.02,x+0.98,y+0.1,y+0.9,0.9,'#b98a5a'));
+    else if(ch==='B'){ const pr=mkProp('bucket',cx,cz,{hx:0.17,hz:0.17,top:0.34,bottom:0,pivotE:0.17}); pr.parts.push({x0:-0.17,x1:0.17,y0:0,y1:0.34,z0:-0.17,z1:0.17,col:'#3d7fd0'}); F3.props.push(pr); }
+    else if(ch==='S') F3.people.push({x:cx,z:cz,look:NPC_LOOKS[(x+y)%NPC_LOOKS.length],low:false});
+  }
+  L.npcs.forEach((n,k)=>{ const p=npcPos(n,G.t); F3.people.push({x:p.x,z:p.y,look:NPC_LOOKS[(k+2)%NPC_LOOKS.length],low:n.type==='wiper',dir:p.dir}); });
+  // 人形と、はじめの勢い
+  const rd=buildRagdoll(x0,z0,d,save.char); F3.rd=rd;
+  const h=1/240; // 物理の1歩の時間（simStep と同じ）
+  const ahead=cellAt(L,Math.floor(c.x+d*0.6),Math.max(0,Math.min(L.H-1,c.y)));
+  const tall = c.kind==='wall' || ahead==='L' || ahead==='T';
+  if(c.vy){ // 上下に動いてぶつかった：横にころがる
+    rdKick(rd,RD_NAMES,d*0.8,3.4,-c.vy*1.2,h);
+    rdKick(rd,['lFt','rFt','lKn','rKn'],0,1.6,-c.vy*1.4,h);
+  } else if(tall){ // 壁や高い物：はね返って後ろへ
+    rdKick(rd,RD_NAMES,-d*2.2,3.3,(z0<L.H/2?1:-1)*0.6,h);
+    rdKick(rd,['head','lSh','rSh'],-d*1.6,0.8,0,h);
+    rdKick(rd,['lFt','rFt'],d*0.6,1.4,0,h);
+  } else { // 机や人：前に放り出されて、宙で回る
+    rdKick(rd,RD_NAMES,d*2.6,4.0,(R()-0.5)*0.8,h);
+    rdKick(rd,['lHip','rHip','lKn','rKn','lFt','rFt'],d*1.0,2.4,0,h);
+    rdKick(rd,['head','lSh','rSh'],-d*0.2,-0.5,0,h);
+  }
+  rdKick(rd,['lHa','lEl'],0,1.5,-1.2,h); rdKick(rd,['rHa','rEl'],0,1.2,1.4,h);
+  // ぶつかった物をはじく
+  for(const pr of F3.props){
+    if(!pr.movable) continue;
+    if(Math.abs(pr.x-(c.x+d*0.6))<0.75 && Math.abs(pr.z-z0)<0.75){ pr.vx+=d*2.2; pr.tipV+=4.4; pr.tipDir=d>0?0:Math.PI; pr.wy=(R()-0.5)*3; }
+  }
+  // 雑巾
+  F3.rag={x:x0+d*0.3,y:0.1,z:z0,vx:d*1.2,vy:2.6,vz:(R()-0.5)*1.5,rot:0,vr:d*7};
+  // 血のしずく（少しだけ）
+  const hd=rd.P.head;
+  for(let i=0;i<7;i++) F3.drops.push({x:hd.x,y:hd.y,z:hd.z,vx:(R()-0.5)*1.6-d*0.5,vy:1+R()*2,vz:(R()-0.5)*1.6,r:0.025+R()*0.02});
+  // カメラの位置
+  const side = z0<L.H/2 ? 1 : -1;
+  F3.side=side; F3.d=d;
+  F3.tgt=v3(x0,0.4,z0);
+  F3.camOff=v3(-d*2.5,1.9,side*2.3);
+  F3.camT=v3(x0,0.4,z0);
+}
+
+/* --- 動き（物理） --- */
+function propCollide(p,dt){
+  for(const pr of F3.props){
+    if(pr.movable && pr.tip>0.55) continue;
+    const dx=p.x-pr.x, dz=p.z-pr.z, cy=Math.cos(-pr.yaw), sy=Math.sin(-pr.yaw);
+    const lx=dx*cy-dz*sy, lz=dx*sy+dz*cy;
+    const ex=pr.hx+p.r, ez=pr.hz+p.r;
+    if(Math.abs(lx)>=ex || Math.abs(lz)>=ez) continue;
+    if(p.y>=pr.top+p.r || p.y<=pr.bottom-p.r) continue;
+    const penTop=pr.top+p.r-p.y, penX=ex-Math.abs(lx), penZ=ez-Math.abs(lz);
+    const vx=(p.x-p.px)/dt, vy=(p.y-p.py)/dt, vz=(p.z-p.pz)/dt;
+    if(penTop<penX && penTop<penZ){ p.y=pr.top+p.r; p.py=p.y+Math.max(0,-vy)*dt*0.25; p.px=p.x-vx*dt*0.85; p.pz=p.z-vz*dt*0.85; }
+    else {
+      let nlx=lx, nlz=lz;
+      if(penX<penZ) nlx=Math.sign(lx||1)*ex; else nlz=Math.sign(lz||1)*ez;
+      const c2=Math.cos(pr.yaw), s2=Math.sin(pr.yaw);
+      p.x=pr.x+nlx*c2-nlz*s2; p.z=pr.z+nlx*s2+nlz*c2;
+    }
+    if(pr.movable){ // 人形が当たった物は、押されてずれたり、たおれたりする
+      const sp=Math.hypot(vx,vz);
+      pr.vx+=vx*0.05; pr.vz+=vz*0.05;
+      if(sp>0.6 || vy<-1.5){
+        if(pr.tip<0.02) pr.tipDir=Math.atan2(vz||0.001,vx||0.001);
+        pr.tipV+=Math.min(2.2,(sp+Math.max(0,-vy))*0.3);
+        pr.wy+=(lx*vz-lz*vx)*0.08;
+      }
+    }
+  }
+  for(const pe of F3.people){ // 立っている子にぶつかったら、よける
+    if(pe.low) continue;
+    const dx=p.x-pe.x, dz=p.z-pe.z, dist=Math.hypot(dx,dz), rr0=0.22+p.r;
+    if(dist<rr0 && p.y<1.25){ const k=rr0/(dist||1); p.x=pe.x+dx*k; p.z=pe.z+dz*k; }
+  }
+}
+function simStep(dt){
+  const L=G.L, rd=F3.rd, g=9.8;
+  for(const p of rd.pts){
+    const vx=(p.x-p.px)*0.998, vy=(p.y-p.py)*0.998, vz=(p.z-p.pz)*0.998;
+    p.px=p.x; p.py=p.y; p.pz=p.z;
+    p.x+=vx; p.y+=vy-g*dt*dt; p.z+=vz;
+  }
+  for(let it=0;it<10;it++){
+    for(const s of rd.sticks){
+      const dx=s.b.x-s.a.x, dy=s.b.y-s.a.y, dz=s.b.z-s.a.z, l=Math.hypot(dx,dy,dz)||1e-6;
+      if(s.k<0.5 && l>s.len*0.7) continue; // ゆるいつながりは、縮みすぎたときだけ
+      const df=(l-s.len)/l*0.5*s.k;
+      s.a.x+=dx*df; s.a.y+=dy*df; s.a.z+=dz*df; s.b.x-=dx*df; s.b.y-=dy*df; s.b.z-=dz*df;
+    }
+    for(const p of rd.pts){
+      if(p.y<p.r){ // 床
+        const vy=p.y-p.py; p.y=p.r; p.py=p.y+vy*0.3;
+        p.px=p.x-(p.x-p.px)*0.82; p.pz=p.z-(p.z-p.pz)*0.82;
+      }
+      if(p.x<p.r){ p.x=p.r; p.px=p.x+(p.x-p.px)*0.4; } if(p.x>L.W-p.r){ p.x=L.W-p.r; p.px=p.x+(p.x-p.px)*0.4; }
+      if(p.z<p.r){ p.z=p.r; p.pz=p.z+(p.z-p.pz)*0.4; } if(p.z>L.H-p.r){ p.z=L.H-p.r; p.pz=p.z+(p.z-p.pz)*0.4; }
+      if(p.y>2.4){ p.y=2.4; p.py=p.y+(p.y-p.py)*0.3; } // 天井
+      propCollide(p,dt);
+    }
+  }
+  // 物の動き
+  for(const pr of F3.props){
+    if(!pr.movable) continue;
+    pr.vx=Math.max(-3,Math.min(3,pr.vx)); pr.vz=Math.max(-3,Math.min(3,pr.vz));
+    pr.x+=pr.vx*dt; pr.z+=pr.vz*dt;
+    const fr=Math.exp(-(pr.tip>1.2?7:3.5)*dt); pr.vx*=fr; pr.vz*=fr;
+    pr.yaw+=pr.wy*dt; pr.wy*=Math.exp(-3*dt);
+    pr.x=Math.max(pr.hx,Math.min(L.W-pr.hx,pr.x)); pr.z=Math.max(pr.hz,Math.min(L.H-pr.hz,pr.z));
+    if(pr.tip>0 || pr.tipV>0){
+      pr.tipV += (pr.tip>0.5 ? 9 : -7)*dt;
+      pr.tip += pr.tipV*dt;
+      if(pr.tip<0){ pr.tip=0; pr.tipV=0; }
+      if(pr.tip>Math.PI/2){ pr.tip=Math.PI/2; pr.tipV*=-0.2; if(Math.abs(pr.tipV)<0.3) pr.tipV=0; }
+    }
+  }
+  // 雑巾
+  const rg=F3.rag;
+  if(rg){ rg.vy-=g*dt; rg.x+=rg.vx*dt; rg.y+=rg.vy*dt; rg.z+=rg.vz*dt; rg.rot+=rg.vr*dt;
+    if(rg.y<0.01){ rg.y=0.01; rg.vy=0; rg.vx*=0.8; rg.vz*=0.8; rg.vr*=0.7; }
+    rg.x=Math.max(0.1,Math.min(L.W-0.1,rg.x)); rg.z=Math.max(0.1,Math.min(L.H-0.1,rg.z)); }
+  // 血のしずく
+  for(const b of F3.drops){ if(b.done) continue; b.vy-=g*dt; b.x+=b.vx*dt; b.y+=b.vy*dt; b.z+=b.vz*dt;
+    if(b.y<=0.005){ b.done=true; F3.splats.push({x:b.x,z:b.z,r:b.r*1.6}); } }
+}
+function updateFall3D(dt){
+  if(!F3) return;
+  F3.t+=dt;
+  // ぶつかった直後はふつうの速さ、そのあと大きくスローモーション、最後に元の速さへ
+  const t=failT;
+  const ts = t<0.12 ? 1 : t<3.4 ? 0.28 : Math.min(1,0.28+(t-3.4)*1.2);
+  F3.simAcc+=dt*ts;
+  const h=1/240; let n=0;
+  while(F3.simAcc>=h && n<40){ simStep(h); F3.simAcc-=h; n++; }
+  // カメラは人形を追いかけながら、ゆっくり回りこむ
+  const rd=F3.rd, pc=v3((rd.P.lHip.x+rd.P.rHip.x+rd.P.lSh.x+rd.P.rSh.x)/4, 0, (rd.P.lHip.z+rd.P.rHip.z+rd.P.lSh.z+rd.P.rSh.z)/4);
+  const pyy=(rd.P.lHip.y+rd.P.lSh.y)/2;
+  const k=1-Math.exp(-2.5*dt);
+  F3.camT.x+=(pc.x-F3.camT.x)*k; F3.camT.z+=(pc.z-F3.camT.z)*k; F3.camT.y+=(Math.min(1.0,Math.max(0.3,pyy*0.7))-F3.camT.y)*k;
+}
+
+/* --- 描く --- */
+function drawPerson3D(items,pe){
+  const base=v3(pe.x,0,pe.z), look=pe.look, sc=colorHex(look.color);
+  if(pe.low){ // 雑巾がけ中の子：低い姿勢
+    const d=pe.dir||1;
+    pushLineItem(items,v3(pe.x-d*0.35,0.35,pe.z),v3(pe.x+d*0.05,0.32,pe.z),sc,0.2);
+    items.push({d:depthOf(v3(pe.x+d*0.2,0.3,pe.z)), f:()=>{ const q=toCam(v3(pe.x+d*0.22,0.3,pe.z)); if(q.z<NEAR) return; const p=prj(q);
+      ctx.fillStyle=hairColor(look); ctx.beginPath(); ctx.arc(p.x,p.y,0.12*p.s,0,Math.PI*2); ctx.fill(); }});
+    return;
+  }
+  pushLineItem(items,v3(pe.x-0.07,0.02,pe.z),v3(pe.x-0.07,0.5,pe.z),'#e8c4a4',0.08);
+  pushLineItem(items,v3(pe.x+0.07,0.02,pe.z),v3(pe.x+0.07,0.5,pe.z),'#e8c4a4',0.08);
+  pushLineItem(items,v3(pe.x,0.52,pe.z),v3(pe.x,0.62,pe.z),shortsColor(look),0.26);
+  pushLineItem(items,v3(pe.x,0.66,pe.z),v3(pe.x,0.95,pe.z),sc,0.3);
+  const hp=v3(pe.x,1.13,pe.z);
+  items.push({d:depthOf(hp)-0.01, f:()=>{ const q=toCam(hp); if(q.z<NEAR) return; const p=prj(q), r=0.15*p.s;
+    ctx.fillStyle=SKIN; ctx.beginPath(); ctx.arc(p.x,p.y,r,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=look.hair==='cap'?'#e23b3b':hairColor(look); ctx.beginPath(); ctx.arc(p.x,p.y-r*0.15,r*1.02,Math.PI,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#3a2418'; ctx.beginPath(); ctx.arc(p.x-r*0.35,p.y+r*0.15,r*0.12,0,7); ctx.arc(p.x+r*0.35,p.y+r*0.15,r*0.12,0,7); ctx.fill();
+    ctx.strokeStyle='#a0442c'; ctx.lineWidth=Math.max(1,r*0.1); ctx.beginPath(); ctx.arc(p.x,p.y+r*0.5,r*0.14,0,Math.PI*2); ctx.stroke(); }});
+}
+function drawRagdoll(items){
+  const rd=F3.rd, P3=rd.P, look=rd.look, sc=colorHex(look.color), sh=shortsColor(look);
+  const lerp=(a,b,t)=>v3(a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t,a.z+(b.z-a.z)*t);
+  // 手足
+  const limb=(a,b,col,w)=>pushLineItem(items,a,b,col,w);
+  limb(P3.lSh,lerp(P3.lSh,P3.lEl,0.5),sc,0.12); limb(lerp(P3.lSh,P3.lEl,0.4),P3.lEl,SKIN,0.08); limb(P3.lEl,P3.lHa,SKIN,0.075);
+  limb(P3.rSh,lerp(P3.rSh,P3.rEl,0.5),sc,0.12); limb(lerp(P3.rSh,P3.rEl,0.4),P3.rEl,SKIN,0.08); limb(P3.rEl,P3.rHa,SKIN,0.075);
+  for(const s of ['l','r']){
+    const hip=P3[s+'Hip'], kn=P3[s+'Kn'], ft=P3[s+'Ft'];
+    limb(hip,lerp(hip,kn,0.35),sh,0.15); limb(lerp(hip,kn,0.3),kn,SKIN_D,0.1); limb(kn,lerp(kn,ft,0.75),SKIN_D,0.09);
+    limb(lerp(kn,ft,0.72),ft,'#ffffff',0.1);
+    items.push({d:depthOf(ft)-0.005, f:()=>{ const q=toCam(ft); if(q.z<NEAR) return; const p=prj(q);
+      ctx.fillStyle='#ececec'; ctx.strokeStyle='#888'; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(p.x,p.y,0.07*p.s,0,Math.PI*2); ctx.fill(); ctx.stroke(); }});
+  }
+  // 胴体（シャツと半ズボン）
+  const tor=[P3.lSh,P3.rSh,P3.rHip,P3.lHip];
+  const tc=v3((P3.lSh.x+P3.rSh.x+P3.lHip.x+P3.rHip.x)/4,(P3.lSh.y+P3.rSh.y+P3.lHip.y+P3.rHip.y)/4,(P3.lSh.z+P3.rSh.z+P3.lHip.z+P3.rHip.z)/4);
+  const body=(ws,col)=>()=>{ const ps=clipPoly(ws); if(!ps) return; const s=prj(toCam(tc)).s;
+    ctx.beginPath(); ps.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)); ctx.closePath();
+    ctx.fillStyle=col; ctx.fill(); ctx.strokeStyle=col; ctx.lineJoin='round'; ctx.lineWidth=Math.max(2,0.17*s); ctx.stroke(); };
+  items.push({d:depthOf(tc), f:body(tor,sc)});
+  items.push({d:depthOf(tc)-0.01, f:body([lerp(P3.lSh,P3.lHip,0.68),lerp(P3.rSh,P3.rHip,0.68),P3.rHip,P3.lHip],sh)});
+  // 頭
+  const hd=P3.head, nk=lerp(P3.lSh,P3.rSh,0.5);
+  items.push({d:depthOf(hd)-0.02, f:()=>{
+    const q=toCam(hd); if(q.z<NEAR) return; const p=prj(q), r=0.14*p.s;
+    const qn=toCam(nk); const pn=qn.z>NEAR?prj(qn):p;
+    let ux=p.x-pn.x, uy=p.y-pn.y; const ul=Math.hypot(ux,uy)||1; ux/=ul; uy/=ul;   // 首から頭への向き
+    ctx.fillStyle=SKIN; ctx.beginPath(); ctx.arc(p.x,p.y,r,0,Math.PI*2); ctx.fill(); ctx.strokeStyle=OUT; ctx.lineWidth=1; ctx.stroke();
+    const hc = look.hair==='cap' ? '#e23b3b' : hairColor(look);
+    ctx.fillStyle=hc; ctx.beginPath(); ctx.arc(p.x+ux*r*0.25,p.y+uy*r*0.25,r*0.95,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=SKIN; ctx.beginPath(); ctx.arc(p.x-ux*r*0.25,p.y-uy*r*0.25,r*0.72,0,Math.PI*2); ctx.fill();
+    // ×の目
+    const ex=p.x-ux*r*0.25, ey=p.y-uy*r*0.25, vx=-uy, vy=ux, k=r*0.13;
+    ctx.strokeStyle='#3a2418'; ctx.lineWidth=Math.max(1,r*0.11);
+    for(const sd of [-1,1]){ const cx=ex+vx*sd*r*0.3, cy=ey+vy*sd*r*0.3;
+      ctx.beginPath(); ctx.moveTo(cx-k,cy-k); ctx.lineTo(cx+k,cy+k); ctx.moveTo(cx-k,cy+k); ctx.lineTo(cx+k,cy-k); ctx.stroke(); }
+    if(failT>0.6){ ctx.fillStyle='#d8323a'; ctx.beginPath(); ctx.arc(ex-ux*r*0.35+vx*r*0.2,ey-uy*r*0.35+vy*r*0.2,r*0.12,0,7); ctx.fill(); }
+  }});
+}
+function drawFall3D(){
+  const L=G.L, W=L.W, H=L.H;
+  // カメラ：人形を追い、ゆっくり回りこむ
+  const a=0.45*easeIO(Math.min(1,failT/FAIL_LEN))*F3.side*F3.d;
+  const o=F3.camOff, ca=Math.cos(a), sa=Math.sin(a), dist=1-0.18*easeIO(Math.min(1,failT/2.5));
+  const off=v3((o.x*ca-o.z*sa)*dist, o.y*dist, (o.x*sa+o.z*ca)*dist);
+  let e=v3(F3.camT.x+off.x, F3.camT.y+off.y, F3.camT.z+off.z);
+  e.x=Math.max(0.15,Math.min(W-0.15,e.x)); e.z=Math.max(0.15,Math.min(H-0.15,e.z)); e.y=Math.min(2.3,e.y);
+  camSet(e,F3.camT);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.fillStyle='#3a2c22'; ctx.fillRect(0,0,VW,VH);
+  // 床（ふいた所は明るい木目、まだの所は少しよごれた色）
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+    const i=y*W+x, ch=L.grid[i];
+    const col = ch!=='.' ? '#cfae7f' : (G.wiped[i] ? ((x+y)%2?'#e9c995':'#e3c08c') : ((x+y)%2?'#ae8f69':'#a68863'));
+    fillPoly([v3(x,0,y),v3(x+1,0,y),v3(x+1,0,y+1),v3(x,0,y+1)],col,'rgba(90,60,30,.35)',1);
+  }
+  // かべ（教室の内がわ）と、黒板・窓・戸
+  const WH=2.6;
+  const walls=[
+    {ws:[v3(0,0,0),v3(W,0,0),v3(W,WH,0),v3(0,WH,0)], deco:'board'},
+    {ws:[v3(0,0,H),v3(W,0,H),v3(W,WH,H),v3(0,WH,H)], deco:'back'},
+    {ws:[v3(0,0,0),v3(0,0,H),v3(0,WH,H),v3(0,WH,0)], deco:'window'},
+    {ws:[v3(W,0,0),v3(W,0,H),v3(W,WH,H),v3(W,WH,0)], deco:'door'},
+  ];
+  walls.sort((p,q)=>depthOf(q.ws[0])+depthOf(q.ws[2])-depthOf(p.ws[0])-depthOf(p.ws[2]));
+  for(const w of walls){
+    fillPoly(w.ws,'#efe4cc','#c9b896',1);
+    const [A,B]=[w.ws[0],w.ws[1]];
+    const at=(u,y)=>v3(A.x+(B.x-A.x)*u,y,A.z+(B.z-A.z)*u);
+    const inset=(p)=>v3(p.x+(p.x===0?0.01:p.x===W?-0.01:0),p.y,p.z+(p.z===0?0.01:p.z===H?-0.01:0));
+    fillPoly([at(0,0),at(1,0),at(1,0.85),at(0,0.85)].map(inset),'#d8c29c','#b9a37c',1);       // 腰板
+    if(w.deco==='board'){ fillPoly([at(0.22,0.95),at(0.78,0.95),at(0.78,1.95),at(0.22,1.95)].map(inset),'#2f5d46','#a9773f',3); }
+    if(w.deco==='window'){ for(let k=0;k<3;k++){ const u0=0.1+k*0.3; fillPoly([at(u0,1.0),at(u0+0.22,1.0),at(u0+0.22,2.1),at(u0,2.1)].map(inset),'#bfe3f5','#ffffff',3); } }
+    if(w.deco==='door'){ fillPoly([at(0.12,0),at(0.3,0),at(0.3,1.9),at(0.12,1.9)].map(inset),'#b07a4a','#7a5030',2); }
+    if(w.deco==='back'){ fillPoly([at(0.15,1.1),at(0.85,1.1),at(0.85,1.8),at(0.15,1.8)].map(inset),'#c8955a','#8a6236',3); }
+  }
+  // 床の上の血の跡と、人形の影
+  for(const s of F3.splats){ const q=toCam(v3(s.x,0.003,s.z)); if(q.z<NEAR) continue; const p=prj(q); ctx.fillStyle='#c42a32'; ctx.beginPath(); ctx.ellipse(p.x,p.y,s.r*p.s,s.r*p.s*0.45,0,0,7); ctx.fill(); }
+  { const rd=F3.rd, hx=(rd.P.lHip.x+rd.P.rSh.x)/2, hz=(rd.P.lHip.z+rd.P.rSh.z)/2, hy=(rd.P.lHip.y+rd.P.rSh.y)/2;
+    const q=toCam(v3(hx,0.004,hz)); if(q.z>NEAR){ const p=prj(q), k=1/(1+hy*1.2); ctx.fillStyle=`rgba(0,0,0,${0.28*k})`; ctx.beginPath(); ctx.ellipse(p.x,p.y,0.45*p.s*k,0.2*p.s*k,0,0,7); ctx.fill(); } }
+  // 物・人・人形を、遠い順に描く
+  const items=[];
+  for(const pr of F3.props){
+    for(const b of pr.parts) pushBoxItems(items,pr,b);
+    for(const lg of pr.legs) pushLineItem(items,propWorld(pr,lg[0]),propWorld(pr,lg[1]),'#8d949b',0.035);
+  }
+  for(const pe of F3.people) drawPerson3D(items,pe);
+  drawRagdoll(items);
+  const rg=F3.rag;
+  if(rg){ const ca2=Math.cos(rg.rot), sa2=Math.sin(rg.rot), s=0.17;
+    const ws=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>v3(rg.x+u*s*ca2, rg.y+u*s*sa2*0.8+0.01, rg.z+v*s*0.7));
+    items.push({d:depthOf(v3(rg.x,rg.y,rg.z)), f:()=>fillPoly(ws,'#fbfbf6','#8a9aa8',1)}); }
+  for(const b of F3.drops){ if(b.done) continue; const bp=v3(b.x,b.y,b.z);
+    items.push({d:depthOf(bp), f:()=>{ const q=toCam(bp); if(q.z<NEAR) return; const p=prj(q); ctx.fillStyle='#d8323a'; ctx.beginPath(); ctx.arc(p.x,p.y,Math.max(1.5,b.r*p.s),0,7); ctx.fill(); }}); }
+  items.sort((p,q)=>q.d-p.d).forEach(it=>it.f());
+  // 星がくるくる（止まったあと）
+  if(failT>3.2){ const hd=F3.rd.P.head, q=toCam(v3(hd.x,hd.y+0.25,hd.z)); if(q.z>NEAR){ const p=prj(q);
+    for(let i=0;i<3;i++){ const an=failT*3+i*Math.PI*2/3; ctx.fillStyle='#ffd93d'; ctx.strokeStyle='#b88a00'; ctx.lineWidth=1;
+      star(ctx,p.x+Math.cos(an)*0.28*p.s,p.y+Math.sin(an)*0.09*p.s,0.07*p.s,an); ctx.fill(); ctx.stroke(); } } }
 }
 
 /* ---------- レベル選択 ---------- */
