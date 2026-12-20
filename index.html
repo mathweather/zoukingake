@@ -462,13 +462,15 @@ function unlockedColors(total){ return COLORS.filter(c=>total>=c.need); }
 /* ---------- 保存 ---------- */
 const SAVE_KEY = 'zoukingake-save-v1';
 const save = { best:{}, stars:{}, char:{g:'boy',hair:'short',color:'white'}, bgm:true, sfx:true, seenHowto:false };
+// 男の子は「みじかい・紅白帽」、女の子は「ながい・紅白帽」だけ
+function fixHair(ch){ if(ch.g==='girl'){ if(ch.hair!=='long' && ch.hair!=='cap') ch.hair='long'; } else { if(ch.hair!=='short' && ch.hair!=='cap') ch.hair='short'; } }
 function loadSave(){
   try{
     const s = localStorage.getItem(SAVE_KEY);
     if(s){ const o = JSON.parse(s);
       if(o && typeof o==='object'){
         if(o.best) save.best=o.best; if(o.stars) save.stars=o.stars;
-        if(o.char) Object.assign(save.char,o.char);
+        if(o.char){ Object.assign(save.char,o.char); fixHair(save.char); }
         if(typeof o.bgm==='boolean') save.bgm=o.bgm; if(typeof o.sfx==='boolean') save.sfx=o.sfx;
         save.seenHowto=!!o.seenHowto;
       } }
@@ -941,7 +943,7 @@ function drawStand(c,x,y,s,look,t,o){
 // NPC の見た目（いろいろな子）
 const NPC_LOOKS = [
   {g:'girl',hair:'long',color:'white'},{g:'boy',hair:'cap',color:'white'},{g:'boy',hair:'short',color:'white'},
-  {g:'girl',hair:'cap',color:'white'},{g:'girl',hair:'short',color:'white'},{g:'boy',hair:'short',color:'white'},
+  {g:'girl',hair:'cap',color:'white'},{g:'girl',hair:'long',color:'white'},{g:'boy',hair:'short',color:'white'},
 ];
 
 /* ---------- ゲームの進行 ---------- */
@@ -1006,7 +1008,7 @@ function update(dt){
     if(prevCount!==G.wipedCount && G.L.total-G.wipedCount<=5) SND.tempoMul=1.15;
     updateHud();
     if(G.status!=='play') $('btnPause').classList.remove('show');
-    if(G.status==='crash'){ scene='fail'; failT=0; SND.stopSong(); SND.crash(); spawnBlood(); initFall3D(); }
+    if(G.status==='crash'){ scene='fail'; failT=0; SND.stopSong(); SND.crash(); drops=[]; initFall3D(); }  // 血は出さない（教育的な配慮）
     else if(G.status==='clear'){ onClear(); }
   } else if(scene==='fail'){
     failT += dt;
@@ -1024,11 +1026,6 @@ function update(dt){
 }
 function spawnSparkle(x,y,n){
   for(let i=0;i<n;i++) particles.push({x:x+(Math.random()-0.5)*0.6, y:y+(Math.random()-0.5)*0.6, vx:(Math.random()-0.5)*0.6, vy:-0.3-Math.random()*0.5, life:0.6, max:0.6, r:0.08+Math.random()*0.08, rot:Math.random()*6});
-}
-function spawnBlood(){
-  drops=[];
-  const c=G.crash;
-  for(let i=0;i<5;i++) drops.push({x:c.x+c.dir*0.3, y:c.y+0.4, vx:-c.dir*(0.6+Math.random()*1.2), vy:(Math.random()-0.7)*1.5, z:0.3, vz:1+Math.random()*1.2, r:0.035+Math.random()*0.035, rest:false});
 }
 function onClear(){
   scene='clearAnim'; clearT=0; SND.stopSong(); SND.fanfare();
@@ -1318,7 +1315,7 @@ function drawFall(){
   const scl=(1+f.h*0.25);
   ctx.save(); ctx.translate(P(f.gx),Q(f.gy-f.h)); ctx.scale(1, f.sq); ctx.translate(-P(f.gx),-Q(f.gy-f.h));
   drawCrawl(ctx,P(f.gx),Q(f.gy-f.h),cs*KID,save.char,c.dir, flying? failT*0.45 : 0,{rot:f.rot, scale:scl, noRag:true, still:!flying, noShadow:true,
-    xeyes:failT>0.15, bump:u>0.55?Math.min(1,(u-0.55)/0.2):0, blood:u>0.5});
+    xeyes:failT>0.15, bump:u>0.55?Math.min(1,(u-0.55)/0.2):0});
   ctx.restore();
   // 雑巾も宙を舞う
   const ru=Math.min(1,Math.max(0,(failT-0.1)/2.8)), e3=1-Math.pow(1-ru,3);
@@ -1602,9 +1599,6 @@ function initFall3D(){
   }
   // 雑巾
   F3.rag={x:x0+d*0.3,y:0.1,z:z0,vx:d*1.2,vy:2.6,vz:(R()-0.5)*1.5,rot:0,vr:d*7};
-  // 血のしずく（少しだけ）
-  const hd=rd.P.head;
-  for(let i=0;i<7;i++) F3.drops.push({x:hd.x,y:hd.y,z:hd.z,vx:(R()-0.5)*1.6-d*0.5,vy:1+R()*2,vz:(R()-0.5)*1.6,r:0.025+R()*0.02});
   // カメラの位置
   const side = z0<L.H/2 ? 1 : -1;
   F3.side=side; F3.d=d;
@@ -1815,7 +1809,6 @@ function drawRagdoll(items){
     ctx.strokeStyle='#3a2418'; ctx.lineWidth=Math.max(1,r*0.11);
     for(const sd of [-1,1]){ const cx=ex+vx*sd*r*0.3, cy=ey+vy*sd*r*0.3;
       ctx.beginPath(); ctx.moveTo(cx-k,cy-k); ctx.lineTo(cx+k,cy+k); ctx.moveTo(cx-k,cy+k); ctx.lineTo(cx+k,cy-k); ctx.stroke(); }
-    if(failT>0.6){ ctx.fillStyle='#d8323a'; ctx.beginPath(); ctx.arc(ex-ux*r*0.35+vx*r*0.2,ey-uy*r*0.35+vy*r*0.2,r*0.12,0,7); ctx.fill(); }
   }});
 }
 function drawFall3D(){
@@ -1910,9 +1903,10 @@ function renderLevels(){
 /* ---------- キャラえらび ---------- */
 function renderChara(){
   const ch=save.char;
-  const mk=(el,opts,key)=>{ el.innerHTML=''; opts.forEach(([v,label])=>{ const b=document.createElement('button'); b.textContent=label; b.className=ch[key]===v?'sel':'sub'; b.onclick=()=>{ ch[key]=v; SND.click(); writeSave(); renderChara(); }; el.appendChild(b); }); };
+  const mk=(el,opts,key)=>{ el.innerHTML=''; opts.forEach(([v,label])=>{ const b=document.createElement('button'); b.textContent=label; b.className=ch[key]===v?'sel':'sub'; b.onclick=()=>{ ch[key]=v; fixHair(ch); SND.click(); writeSave(); renderChara(); }; el.appendChild(b); }); };
   mk($('optG'),[['boy','おとこのこ'],['girl','おんなのこ']],'g');
-  mk($('optH'),[['short','みじかい'],['long','ながい'],['cap','紅白帽']],'hair');
+  fixHair(ch);
+  mk($('optH'), ch.g==='girl' ? [['long','ながい'],['cap','紅白帽']] : [['short','みじかい'],['cap','紅白帽']],'hair');
   const ts=totalStars(), el=$('optC'); el.innerHTML='';
   COLORS.forEach(c=>{
     const b=document.createElement('button'); b.className='sw'+(ch.color===c.id?' sel':''); b.style.background=c.hex; b.title=c.name;
