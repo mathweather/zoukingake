@@ -904,7 +904,7 @@ const NPC_LOOKS = [
 /* ---------- ゲームの進行 ---------- */
 let scene='title', G=null, lvIdx=0, cdT=0, cdStep=-1, cdFast=false, goT=0, failT=0, clearT=0, clearInfo=null;
 const KID = 0.62;        // 雑巾がけの子の大きさ（1マスに対して）
-const TURN_DUR = 0.22;   // ターンの動きの長さ（秒）
+const TURN_DUR = 0.26;   // ターンの動きの長さ（秒）
 let turnFx = null;       // ターン中の見た目 {t, old, sigma}
 let particles=[], drops=[], lastTime=performance.now(), menuT=0, prevScene=null;
 const $ = id=>document.getElementById(id);
@@ -964,7 +964,8 @@ function update(dt){
     else if(G.status==='clear'){ onClear(); }
   } else if(scene==='fail'){
     failT += dt;
-    for(const d of drops){ if(!d.rest){ d.vy+=9*dt; d.x+=d.vx*dt; d.y+=d.vy*dt; d.z-=d.vz*dt; d.vz-=6*dt; if(d.z<=0){ d.z=0; d.rest=true; } } }
+    const sdt = (failT>FLY_A && failT<FLY_B) ? dt*0.35 : dt; // スローモーション
+    for(const d of drops){ if(!d.rest){ const dt=sdt; d.vy+=9*dt; d.x+=d.vx*dt; d.y+=d.vy*dt; d.z-=d.vz*dt; d.vz-=6*dt; if(d.z<=0){ d.z=0; d.rest=true; } } }
     if(failT>=4 && !$('fail').classList.contains('show')) show('fail');
   } else if(scene==='clearAnim'){
     clearT += dt;
@@ -1010,9 +1011,20 @@ function showClearPanel(){
 /* ---------- 描画 ---------- */
 function draw(){
   ctx.setTransform(DPR,0,0,DPR,0,0);
-  if(bgCanvas){ ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(bgCanvas,0,0); ctx.setTransform(DPR,0,0,DPR,0,0); }
+  const cam = failCam(); // 失敗したときはカメラが寄る
+  if(cam){
+    const tx=VW/2-cam.z*cam.fx, ty=VH/2-cam.z*cam.fy;
+    if(bgCanvas){ ctx.setTransform(cam.z,0,0,cam.z,DPR*tx,DPR*ty); ctx.drawImage(bgCanvas,0,0); }
+    ctx.setTransform(DPR*cam.z,0,0,DPR*cam.z,DPR*tx,DPR*ty);
+  } else if(bgCanvas){ ctx.setTransform(1,0,0,1,0,0); ctx.drawImage(bgCanvas,0,0); ctx.setTransform(DPR,0,0,DPR,0,0); }
   const inGame = G && ['countdown','play','paused','fail','clearAnim','clear'].includes(scene);
   if(inGame) drawGame(); else drawMenuBg();
+  if(cam){
+    // スローの間は、映画のように上下に黒い帯
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+    const t=failT, bar = t<0.5 ? t/0.5 : t<3.3 ? 1 : Math.max(0,1-(t-3.3)/0.6);
+    if(bar>0){ ctx.fillStyle='rgba(0,0,0,.85)'; const bh=VH*0.09*bar; ctx.fillRect(0,0,VW,bh); ctx.fillRect(0,VH-bh,VW,bh); }
+  }
 }
 function P(x){ return LAY.ox + x*LAY.cs; }
 function Q(y){ return LAY.oy + y*LAY.cs; }
@@ -1103,14 +1115,19 @@ function drawGame(){
     if(clearT>1.4) drawTeacher(Math.min(1,(clearT-1.4)/0.7));
   }
 }
-// 雑巾がけの子（ターン中は雑巾を支点に体を回す）
+// 雑巾がけの子（ターン中は止まらずに弧を描いて折り返す）
 function drawPlayer(animT){
-  const x=P(G.x), y=Q(G.y+0.5), s=LAY.cs*KID;
-  if(!turnFx){ drawCrawl(ctx,x,y,s,save.char,G.dir,animT,{pivot:true}); return; }
-  const p=Math.min(1,turnFx.t/TURN_DUR), e = p<0.5 ? 2*p*p : 1-2*(1-p)*(1-p);
-  const ang = turnFx.sigma*Math.PI*e;
-  if(p<0.5) drawCrawl(ctx,x,y,s,save.char,turnFx.old,animT,{pivot:true,rot:ang});
-  else drawCrawl(ctx,x,y,s,save.char,-turnFx.old,animT,{pivot:true,rot:ang-turnFx.sigma*Math.PI});
+  const s=LAY.cs*KID;
+  if(!turnFx){ drawCrawl(ctx,P(G.x),Q(G.y+0.5),s,save.char,G.dir,animT,{pivot:true}); return; }
+  const p=Math.min(1,turnFx.t/TURN_DUR), old=turnFx.old, side=turnFx.side;
+  const b=Math.sin(Math.PI*p);
+  // 進んでいた向きへ少し出てから、部屋の広い側へふくらみ、戻ってくる（U ターンの弧）
+  let vx = G.x + old*0.55*b;
+  vx = Math.max(0.3, Math.min(G.L.W-0.3, vx));
+  const vy = G.y+0.5 + side*0.35*b;
+  const ang = side*old*Math.PI*p; // 進む向きに合わせて体の向きを回す
+  if(p<0.5) drawCrawl(ctx,P(vx),Q(vy),s,save.char,old,animT,{pivot:true,rot:ang});
+  else drawCrawl(ctx,P(vx),Q(vy),s,save.char,-old,animT,{pivot:true,rot:ang-side*old*Math.PI});
 }
 function bigText(s,scale,col,yy){
   ctx.save(); ctx.translate(VW/2, yy||VH/2); ctx.scale(scale,scale);
@@ -1134,32 +1151,78 @@ function drawTeacher(u){
     lines.forEach((l,i)=>ctx.fillText(l,bx+fs*0.6,by+fs*0.45+i*fs*1.3));
   }
 }
-// 4秒のスローモーション転倒
+// 失敗の演出（4秒）：カメラが寄って、子どもがスローで宙を舞う
+const FLY_A=0.35, FLY_B=3.0;          // 宙を舞う時間（秒）
+function easeIO(v){ return v<0.5 ? 2*v*v : 1-2*(1-v)*(1-v); }
+function fallState(){
+  const c=G.crash, L=G.L, t=failT;
+  const side=(c.y < L.H/2) ? 1 : -1;
+  const x0=c.x, y0=c.y+0.5;
+  // 着地する場所：来た道を戻る向きに、床がある所まで（机の上には落ちない）
+  const cy=Math.max(0,Math.min(L.H-1,c.y));
+  let x1=c.x;
+  for(let d=0.1; d<=2.4; d+=0.1){ const nx=c.x - c.dir*d; if(nx<0.5||nx>L.W-0.5||!isFree(L,Math.floor(nx),cy)) break; x1=nx; }
+  const ny=cy+side;
+  const y1 = (ny>=0 && ny<L.H && isFree(L,Math.floor(x1),ny)) ? y0 + side*0.55 : y0;
+  let gx, gy, h=0, rot=0, sq=1;
+  if(t<FLY_A){ // ぶつかった瞬間：ぐしゃっとつぶれる
+    const k=t/FLY_A; gx=x0 - c.dir*0.08*k; gy=y0; sq=1-0.25*Math.sin(k*Math.PI); rot=c.dir*0.15*k;
+  } else if(t<FLY_B){ // 宙を舞う（スロー）
+    const k=(t-FLY_A)/(FLY_B-FLY_A), m=easeIO(k);
+    gx=x0+(x1-x0)*m; gy=y0+(y1-y0)*m; h=Math.sin(k*Math.PI)*1.7;
+    rot=c.dir*(0.15 + m*Math.PI*2.5);
+  } else { // 着地して、少しはねる
+    const k=Math.min(1,(t-FLY_B)/0.45);
+    gx=x1; gy=y1; h=Math.abs(Math.sin(k*Math.PI))*0.22*(1-k); rot=c.dir*(0.15+Math.PI*2.5) + c.dir*0.3*k;
+  }
+  return {gx,gy,h,rot,sq,side,x0,y0};
+}
+// カメラ：寄り具合と見る場所（画面の座標）
+function failCam(){
+  if(scene!=='fail' || !G || !G.crash) return null;
+  const t=failT, f=fallState();
+  let z;
+  if(t<0.55) z=1+1.3*easeIO(t/0.55);
+  else if(t<3.25) z=2.3;
+  else z=2.3-1.3*easeIO(Math.min(1,(t-3.25)/0.75));
+  const fx=P(f.gx), fy=Q(f.gy - f.h*0.5);
+  const hw=VW/(2*z), hh=VH/(2*z);
+  return {z, fx:Math.max(hw,Math.min(VW-hw,fx)), fy:Math.max(hh,Math.min(VH-hh,fy))};
+}
 function drawFall(){
-  const c=G.crash, cs=LAY.cs, u=Math.min(1,failT/4);
-  const e=(v)=>1-Math.pow(1-v,3);
-  const air=Math.min(1,u/0.55), ea=e(air);
-  const lift=Math.sin(air*Math.PI)*0.9;
-  const bx=c.x - c.dir*(0.27+0.4*ea), by=c.y+0.5 + (c.vy||0)*0.3*ea;
-  const rot = c.dir*ea*Math.PI*3;
-  const sc = 1+lift*0.3;
-  // 影
-  ctx.fillStyle='rgba(0,0,0,.2)'; ell(ctx,P(bx),Q(by+0.1),cs*0.36*(1-lift*0.3),cs*0.13*(1-lift*0.3)); ctx.fill();
+  const c=G.crash, cs=LAY.cs, u=Math.min(1,failT/4), f=fallState();
+  const flying = failT>=FLY_A && failT<FLY_B;
+  // 影（高く上がるほど小さく薄く）
+  const sh=1/(1+f.h*0.6);
+  ctx.fillStyle=`rgba(0,0,0,${0.22*sh})`; ell(ctx,P(f.gx),Q(f.gy+0.08),cs*0.34*sh,cs*0.12*sh); ctx.fill();
   // 血のしずく（マンガっぽく少しだけ）
   for(const d of drops){ ctx.fillStyle='#d8323a'; ell(ctx,P(d.x),Q(d.y-d.z),cs*d.r*(d.rest?1.3:1),cs*d.r*(d.rest?0.8:1)); ctx.fill(); }
-  drawCrawl(ctx,P(bx),Q(by-lift),cs*KID,save.char,c.dir,failT*0.3,{rot, scale:sc, noRag:true, still:true, noShadow:true,
-    xeyes:u>0.12, bump:u>0.55?Math.min(1,(u-0.55)/0.2):0, blood:u>0.6});
-  // 雑巾が宙を舞う
-  const ru=Math.min(1,u/0.75), side=(c.y<G.L.H-1)?0.9:-0.9;
-  const rx=c.x - c.dir*1.8*e(ru), ry=c.y+0.5 + side*e(ru) - Math.sin(ru*Math.PI)*1.8;
-  ctx.save(); ctx.translate(P(rx),Q(ry)); ctx.rotate(ru*9*c.dir);
+  // スピード線（宙を舞っている間）
+  if(flying){
+    ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=Math.max(1,cs*0.03);
+    for(let i=0;i<4;i++){ const yy=f.gy-f.h+(i-1.5)*0.18, xx=f.gx + c.dir*(0.35+i%2*0.15);
+      ln(ctx,P(xx),Q(yy),P(xx+c.dir*0.45),Q(yy)); }
+  }
+  // 子ども（手足をばたばた）
+  const scl=(1+f.h*0.25);
+  ctx.save(); ctx.translate(P(f.gx),Q(f.gy-f.h)); ctx.scale(1, f.sq); ctx.translate(-P(f.gx),-Q(f.gy-f.h));
+  drawCrawl(ctx,P(f.gx),Q(f.gy-f.h),cs*KID,save.char,c.dir, flying? failT*0.45 : 0,{rot:f.rot, scale:scl, noRag:true, still:!flying, noShadow:true,
+    xeyes:failT>0.15, bump:u>0.55?Math.min(1,(u-0.55)/0.2):0, blood:u>0.5});
+  ctx.restore();
+  // 雑巾も宙を舞う
+  const ru=Math.min(1,Math.max(0,(failT-0.1)/2.8)), e3=1-Math.pow(1-ru,3);
+  const rx=Math.max(0.3,Math.min(G.L.W-0.3, c.x + c.dir*0.2 - c.dir*1.2*e3)), ry=c.y+0.5 - f.side*0.8*e3 - Math.sin(ru*Math.PI)*1.3;
+  ctx.save(); ctx.translate(P(rx),Q(ry)); ctx.rotate(ru*7*c.dir);
   ctx.fillStyle='#fbfbf6'; rr(ctx,-cs*0.08,-cs*0.19,cs*0.16,cs*0.38,cs*0.03); ctx.fill(); ctx.strokeStyle='#8a9aa8'; ctx.lineWidth=1; ctx.stroke(); ctx.restore();
   // ゴツン！
-  if(u<0.45){ const k=Math.min(1,u/0.06); ctx.save(); ctx.translate(P(Math.max(1.2,Math.min(G.L.W-1.2,c.x+c.dir*0.3))),Q(c.y<1.5?c.y+1.9:c.y-1.0)); ctx.scale(k,k); ctx.rotate(-0.15*c.dir);
-    ctx.font=`900 ${cs*0.6}px sans-serif`; ctx.textAlign='center'; ctx.lineWidth=cs*0.12; ctx.strokeStyle='#fff'; ctx.strokeText('ゴツン！',0,0); ctx.fillStyle='#e0402a'; ctx.fillText('ゴツン！',0,0); ctx.restore(); }
-  // 星がくるくる
-  if(u>0.5){ for(let i=0;i<3;i++){ const a=failT*3+i*Math.PI*2/3; ctx.fillStyle='#ffd93d'; ctx.strokeStyle='#b88a00'; ctx.lineWidth=1;
-    star(ctx,P(bx+Math.cos(a)*0.4),Q(by-0.55+Math.sin(a)*0.13),cs*0.12,a); ctx.fill(); ctx.stroke(); } }
+  if(failT<1.6){ const k=Math.min(1,failT/0.12); ctx.save(); ctx.translate(P(f.x0+c.dir*0.2),Q(f.y0-0.75)); ctx.scale(k*0.6,k*0.6); ctx.rotate(-0.15*c.dir);
+    ctx.font=`900 ${cs*0.6}px sans-serif`; ctx.textAlign='center'; ctx.lineWidth=cs*0.12; ctx.strokeStyle='#fff'; ctx.strokeText('ゴツン！',0,0); ctx.fillStyle='#e0402a'; ctx.fillText('ゴツン！',0,0); ctx.restore();
+    // ぶつかった所の衝撃の線
+    if(failT<0.5){ const a=1-failT/0.5; ctx.strokeStyle=`rgba(255,230,80,${a})`; ctx.lineWidth=Math.max(1,cs*0.04);
+      for(let i=0;i<7;i++){ const an=i/7*Math.PI*2, r1=0.18+failT*0.6, r2=r1+0.18; ln(ctx,P(f.x0+c.dir*0.25+Math.cos(an)*r1),Q(f.y0+Math.sin(an)*r1),P(f.x0+c.dir*0.25+Math.cos(an)*r2),Q(f.y0+Math.sin(an)*r2)); } } }
+  // 星がくるくる（着地のあと）
+  if(failT>FLY_B){ for(let i=0;i<3;i++){ const a=failT*3+i*Math.PI*2/3; ctx.fillStyle='#ffd93d'; ctx.strokeStyle='#b88a00'; ctx.lineWidth=1;
+    star(ctx,P(f.gx+Math.cos(a)*0.3),Q(f.gy-0.42+Math.sin(a)*0.1),cs*0.08,a); ctx.fill(); ctx.stroke(); } }
 }
 
 /* ---------- レベル選択 ---------- */
@@ -1234,8 +1297,8 @@ function act(cmd){
   input(G,cmd);
   if(cmd==='turn' && G.dir!==before){
     SND.turn();
-    // 雑巾を押さえたまま、体を部屋の広い側へ回す
-    turnFx = {t:0, old:before, sigma: (G.y < G.L.H/2) ? -before : before};
+    // 止まらずに、部屋の広い側へ弧を描いて折り返す
+    turnFx = {t:0, old:before, side: (G.y < G.L.H/2) ? 1 : -1};
     spawnSparkle(G.x, G.y+0.5, 2);
   }
   if((cmd==='up'||cmd==='down') && G.status==='play') SND.sweep(1200,1700,0.06,0.12);
