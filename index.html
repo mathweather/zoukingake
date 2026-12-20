@@ -1397,7 +1397,7 @@ function pushLineItem(items,a,b,col,w){
   }});
 }
 function deskProp(x,z,R){
-  const pr=mkProp('desk',x,z,{hx:0.42,hz:0.3,top:0.78,bottom:0.62,pivotE:0.3});
+  const pr=mkProp('desk',x,z,{hx:0.42,hz:0.3,top:0.78,bottom:0,pivotE:0.3});
   pr.parts.push({x0:-0.42,x1:0.42,y0:0.7,y1:0.78,z0:-0.3,z1:0.3,col:'#e8c48c'});
   pr.parts.push({x0:-0.38,x1:0.38,y0:0.6,y1:0.7,z0:-0.26,z1:0.22,col:'#9aa0a6'});
   for(const [lx,lz] of [[-0.38,-0.26],[0.38,-0.26],[0.38,0.26],[-0.38,0.26]]) pr.legs.push([v3(lx,0,lz),v3(lx,0.6,lz)]);
@@ -1405,7 +1405,7 @@ function deskProp(x,z,R){
   return pr;
 }
 function chairProp(x,z,face){
-  const pr=mkProp('chair',x,z,{hx:0.22,hz:0.22,top:0.46,bottom:0.38,pivotE:0.22});
+  const pr=mkProp('chair',x,z,{hx:0.22,hz:0.22,top:0.46,bottom:0,pivotE:0.22});
   pr.parts.push({x0:-0.22,x1:0.22,y0:0.4,y1:0.46,z0:-0.22,z1:0.22,col:'#d9a35c'});
   pr.parts.push({x0:-0.22,x1:0.22,y0:0.62,y1:0.86,z0:0.2*face-0.025,z1:0.2*face+0.025,col:'#d9a35c'});
   for(const [lx,lz] of [[-0.2,-0.2],[0.2,-0.2],[0.2,0.2],[-0.2,0.2]]) pr.legs.push([v3(lx,0,lz),v3(lx,0.4,lz)]);
@@ -1419,28 +1419,59 @@ function staticBox(kind,x0,x1,z0,z1,h,col){
 }
 
 /* --- 人形（体のつながりを点と棒であらわす） --- */
+// 体の重さ：胴体と頭が重く、手足の先は軽い（本物の人の体に近い動きになる）
 const RD_NAMES=['head','lSh','rSh','lHip','rHip','lEl','rEl','lHa','rHa','lKn','rKn','lFt','rFt'];
+const RD_MASS={head:2.2,lSh:3,rSh:3,lHip:3.4,rHip:3.4,lEl:0.9,rEl:0.9,lHa:0.5,rHa:0.5,lKn:1.4,rKn:1.4,lFt:0.6,rFt:0.6};
 function buildRagdoll(x0,z0,d,look){
   const S=0.85, P3={}, pts=[];
-  const put=(n,fx,y,sz,r)=>{ const p={n,x:x0+d*fx*S,y:y*S,z:z0+sz*S,px:0,py:0,pz:0,r}; p.px=p.x;p.py=p.y;p.pz=p.z; P3[n]=p; pts.push(p); };
+  const put=(n,fx,y,sz,r)=>{ const p={n,x:x0+d*fx*S,y:y*S,z:z0+sz*S,px:0,py:0,pz:0,r,w:1/RD_MASS[n]}; p.px=p.x;p.py=p.y;p.pz=p.z; P3[n]=p; pts.push(p); };
   put('head', 0.12,0.5, 0,0.13);
-  put('lSh',-0.06,0.46,-0.14,0.07); put('rSh',-0.06,0.46,0.14,0.07);
-  put('lHip',-0.48,0.58,-0.1,0.07); put('rHip',-0.48,0.58,0.1,0.07);
+  put('lSh',-0.06,0.46,-0.14,0.08); put('rSh',-0.06,0.46,0.14,0.08);
+  put('lHip',-0.48,0.58,-0.1,0.08); put('rHip',-0.48,0.58,0.1,0.08);
   put('lEl', 0.1,0.26,-0.17,0.05); put('rEl', 0.1,0.26,0.17,0.05);
-  put('lHa', 0.3,0.05,-0.13,0.05); put('rHa', 0.3,0.05,0.13,0.05);
+  put('lHa', 0.3,0.05,-0.13,0.045); put('rHa', 0.3,0.05,0.13,0.045);
   put('lKn',-0.55,0.16,-0.13,0.06); put('rKn',-0.55,0.16,0.13,0.06);
   put('lFt',-0.88,0.07,-0.14,0.05); put('rFt',-0.88,0.07,0.14,0.05);
   const sticks=[];
-  const link=(a,b,stiff)=>{ const A=P3[a],B=P3[b]; sticks.push({a:A,b:B,len:Math.hypot(A.x-B.x,A.y-B.y,A.z-B.z),k:stiff||1}); };
-  // 胴体（形がくずれないように全部つなぐ）
+  const link=(a,b,mode)=>{ const A=P3[a],B=P3[b]; sticks.push({a:A,b:B,len:Math.hypot(A.x-B.x,A.y-B.y,A.z-B.z),mode:mode||'fix'}); };
+  // 胴体（かたい箱）と首
   link('lSh','rSh'); link('lHip','rHip'); link('lSh','lHip'); link('rSh','rHip'); link('lSh','rHip'); link('rSh','lHip');
-  link('head','lSh'); link('head','rSh'); link('head','lHip',0.5); link('head','rHip',0.5);
+  link('head','lSh'); link('head','rSh'); link('head','lHip'); link('head','rHip');
   // 手足
   link('lSh','lEl'); link('lEl','lHa'); link('rSh','rEl'); link('rEl','rHa');
   link('lHip','lKn'); link('lKn','lFt'); link('rHip','rKn'); link('rKn','rFt');
-  // ひじ・ひざが反対に折れすぎないように、ゆるくつなぐ
-  link('lSh','lHa',0.15); link('rSh','rHa',0.15); link('lHip','lFt',0.15); link('rHip','rFt',0.15);
-  return {P:P3, pts, sticks, look};
+  // ひじ・ひざが小さくたたまれすぎないように（この長さより縮まない）
+  for(const [a,b,k] of [['lSh','lHa',0.5],['rSh','rHa',0.5],['lHip','lFt',0.55],['rHip','rFt',0.55]]){
+    const A=P3[a],B=P3[b]; sticks.push({a:A,b:B,len:Math.hypot(A.x-B.x,A.y-B.y,A.z-B.z)*k,mode:'min'}); }
+  // 体の「前」の向き（はじめは床の方を向いている）
+  const rd={P:P3, pts, sticks, look, fs:1};
+  const f0=rdFrame(rd); rd.fs = f0.front.y>0 ? -1 : 1;
+  return rd;
+}
+function rdMid(a,b){ return v3((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2); }
+function rdFrame(rd){
+  const P=rd.P, sm=rdMid(P.lSh,P.rSh), hm=rdMid(P.lHip,P.rHip);
+  const up=vnorm(vsub(sm,hm)), right=vnorm(vsub(P.rSh,P.lSh));
+  const c=vcross(right,up), front=vnorm(v3(c.x*rd.fs,c.y*rd.fs,c.z*rd.fs));
+  return {sm,hm,up,right,front};
+}
+function rdMove(p,dx,dy,dz,k){ p.x+=dx*k; p.y+=dy*k; p.z+=dz*k; }
+// 関節の曲がる向き：ひざは前へ、ひじは後ろへだけ曲がる。脚は後ろへ反りすぎない。
+function rdJoints(rd){
+  const P=rd.P, F=rdFrame(rd), fr=F.front;
+  for(const s of ['l','r']){
+    // ひざ
+    const hip=P[s+'Hip'], kn=P[s+'Kn'], ft=P[s+'Ft'];
+    let m=rdMid(hip,ft), v=vsub(kn,m), f=vdot(v,fr);
+    if(f<0.03){ const c=(0.03-f); rdMove(kn,fr.x,fr.y,fr.z,c*0.8); rdMove(hip,fr.x,fr.y,fr.z,-c*0.1); rdMove(ft,fr.x,fr.y,fr.z,-c*0.1); }
+    // ももが後ろへ反りすぎない（前に対して -40度くらいまで）
+    const th=vsub(kn,hip), tl=Math.hypot(th.x,th.y,th.z)||1, tf=vdot(th,fr)/tl;
+    if(tf<-0.45){ const c=(-0.45-tf)*tl; rdMove(kn,fr.x,fr.y,fr.z,c*0.6); }
+    // ひじ
+    const sh=P[s+'Sh'], el=P[s+'El'], ha=P[s+'Ha'];
+    m=rdMid(sh,ha); v=vsub(el,m); f=vdot(v,fr);
+    if(f>-0.02){ const c=(f+0.02); rdMove(el,fr.x,fr.y,fr.z,-c*0.8); rdMove(sh,fr.x,fr.y,fr.z,c*0.1); rdMove(ha,fr.x,fr.y,fr.z,c*0.1); }
+  }
 }
 function rdKick(rd,names,vx,vy,vz,dt){ for(const n of names){ const p=rd.P[n]; p.px-=vx*dt; p.py-=vy*dt; p.pz-=vz*dt; } }
 
@@ -1465,23 +1496,27 @@ function initFall3D(){
   }
   L.npcs.forEach((n,k)=>{ const p=npcPos(n,G.t); F3.people.push({x:p.x,z:p.y,look:NPC_LOOKS[(k+2)%NPC_LOOKS.length],low:n.type==='wiper',dir:p.dir}); });
   // 人形と、はじめの勢い
+  // 走っていた勢い（前向き）をそのまま持たせ、ぶつかった物で上半身が止められて、
+  // 下半身が前へ回りこむ……という本物の転び方を、物理の計算で起こす。
   const rd=buildRagdoll(x0,z0,d,save.char); F3.rd=rd;
   const h=1/240; // 物理の1歩の時間（simStep と同じ）
   const ahead=cellAt(L,Math.floor(c.x+d*0.6),Math.max(0,Math.min(L.H-1,c.y)));
   const tall = c.kind==='wall' || ahead==='L' || ahead==='T';
-  if(c.vy){ // 上下に動いてぶつかった：横にころがる
-    rdKick(rd,RD_NAMES,d*1.4,5.2,-c.vy*2.0,h);
-    rdKick(rd,["lFt","rFt","lKn","rKn"],d*0.8,3.0,-c.vy*2.4,h); rdKick(rd,["head"],0,-0.8,c.vy*0.6,h);
-  } else if(tall){ // 壁や高い物：はね返って後ろへ
-    rdKick(rd,RD_NAMES,-d*3.4,5.0,(z0<L.H/2?1:-1)*1.0,h);
-    rdKick(rd,["head","lSh","rSh"],-d*2.6,1.2,0,h);
-    rdKick(rd,["lFt","rFt","lKn","rKn"],d*1.4,3.0,0,h);
-  } else { // 机や人：前に放り出されて、宙で回る
-    rdKick(rd,RD_NAMES,d*3.6,5.4,(R()-0.5)*1.4,h);
-    rdKick(rd,["lHip","rHip","lKn","rKn","lFt","rFt"],d*1.8,3.6,0,h);
-    rdKick(rd,["head","lSh","rSh"],-d*0.6,-1.2,0,h);
+  const V=4.6;                                  // 走っていた速さ
+  const lower=['lHip','rHip','lKn','rKn','lFt','rFt'], upper=['head','lSh','rSh','lEl','rEl','lHa','rHa'];
+  if(c.vy){ // 上下に動いてぶつかった：横から当たって、横回転しながら飛ぶ
+    rdKick(rd,RD_NAMES,d*V*0.8,2.6,c.vy*1.6,h);
+    rdKick(rd,lower,d*0.6,2.2,c.vy*0.8,h);
+  } else if(tall){ // 壁や高い物：頭から当たって、はね返りながら脚がふり上がる
+    rdKick(rd,RD_NAMES,d*V,2.4,(z0<L.H/2?1:-1)*0.5,h);
+    rdKick(rd,lower,d*0.8,3.0,0,h);
+  } else { // 机や人：手と頭が止められ、体が前へ回って放り出される
+    rdKick(rd,RD_NAMES,d*V,2.8,(R()-0.5)*0.8,h);
+    rdKick(rd,lower,d*0.6,3.2,0,h);
+    rdKick(rd,['head','lSh','rSh'],0,0.8,0,h);
   }
-  rdKick(rd,["lHa","lEl"],0,2.6,-2.2,h); rdKick(rd,["rHa","rEl"],0,2.2,2.4,h);
+  // とっさに腕が開く
+  rdKick(rd,['lHa','lEl'],0,1.2,-1.4,h); rdKick(rd,['rHa','rEl'],0,1.0,1.5,h);
   // ぶつかった物をはじく
   for(const pr of F3.props){
     if(!pr.movable) continue;
@@ -1503,7 +1538,7 @@ function initFall3D(){
 /* --- 動き（物理） --- */
 function propCollide(p,dt){
   for(const pr of F3.props){
-    if(pr.movable && pr.tip>0.55) continue;
+    if(pr.movable && pr.tip>1.0) continue;
     const dx=p.x-pr.x, dz=p.z-pr.z, cy=Math.cos(-pr.yaw), sy=Math.sin(-pr.yaw);
     const lx=dx*cy-dz*sy, lz=dx*sy+dz*cy;
     const ex=pr.hx+p.r, ez=pr.hz+p.r;
@@ -1520,10 +1555,10 @@ function propCollide(p,dt){
     }
     if(pr.movable){ // 人形が当たった物は、押されてずれたり、たおれたりする
       const sp=Math.hypot(vx,vz);
-      pr.vx+=vx*0.05; pr.vz+=vz*0.05;
+      pr.vx+=vx*0.012*(1/p.w); pr.vz+=vz*0.012*(1/p.w);
       if(sp>0.6 || vy<-1.5){
         if(pr.tip<0.02) pr.tipDir=Math.atan2(vz||0.001,vx||0.001);
-        pr.tipV+=Math.min(2.2,(sp+Math.max(0,-vy))*0.3);
+        pr.tipV+=Math.min(0.6,(sp+Math.max(0,-vy))*0.06);
         pr.wy+=(lx*vz-lz*vx)*0.08;
       }
     }
@@ -1537,27 +1572,35 @@ function propCollide(p,dt){
 function simStep(dt){
   const L=G.L, rd=F3.rd, g=9.8;
   for(const p of rd.pts){
-    const vx=(p.x-p.px)*0.998, vy=(p.y-p.py)*0.998, vz=(p.z-p.pz)*0.998;
+    const vx=(p.x-p.px)*0.999, vy=(p.y-p.py)*0.999, vz=(p.z-p.pz)*0.999;  // 空気のていこう（少し）
     p.px=p.x; p.py=p.y; p.pz=p.z;
     p.x+=vx; p.y+=vy-g*dt*dt; p.z+=vz;
+    p.hitF=false;
   }
-  for(let it=0;it<10;it++){
+  for(let it=0;it<12;it++){
     for(const s of rd.sticks){
       const dx=s.b.x-s.a.x, dy=s.b.y-s.a.y, dz=s.b.z-s.a.z, l=Math.hypot(dx,dy,dz)||1e-6;
-      if(s.k<0.5 && l>s.len*0.7) continue; // ゆるいつながりは、縮みすぎたときだけ
-      const df=(l-s.len)/l*0.5*s.k;
-      s.a.x+=dx*df; s.a.y+=dy*df; s.a.z+=dz*df; s.b.x-=dx*df; s.b.y-=dy*df; s.b.z-=dz*df;
+      if(s.mode==='min' && l>=s.len) continue;      // 縮みすぎたときだけ押し返す
+      const ws=s.a.w+s.b.w, df=(l-s.len)/l/ws;        // 重い方は動きにくい
+      rdMove(s.a,dx,dy,dz,df*s.a.w); rdMove(s.b,dx,dy,dz,-df*s.b.w);
     }
+    rdJoints(rd);
     for(const p of rd.pts){
-      if(p.y<p.r){ // 床
-        const vy=p.y-p.py; p.y=p.r; p.py=p.y+vy*0.45;
-        p.px=p.x-(p.x-p.px)*0.9; p.pz=p.z-(p.z-p.pz)*0.9;
-      }
-      if(p.x<p.r){ p.x=p.r; p.px=p.x+(p.x-p.px)*0.4; } if(p.x>L.W-p.r){ p.x=L.W-p.r; p.px=p.x+(p.x-p.px)*0.4; }
-      if(p.z<p.r){ p.z=p.r; p.pz=p.z+(p.z-p.pz)*0.4; } if(p.z>L.H-p.r){ p.z=L.H-p.r; p.pz=p.z+(p.z-p.pz)*0.4; }
-      if(p.y>3.2){ p.y=3.2; p.py=p.y+(p.y-p.py)*0.3; } // 天井
+      if(p.y<p.r){ p.y=p.r; p.hitF=true; }          // 床
+      if(p.x<p.r){ p.x=p.r; p.hitX=-1; } else if(p.x>L.W-p.r){ p.x=L.W-p.r; p.hitX=1; }
+      if(p.z<p.r){ p.z=p.r; p.hitZ=-1; } else if(p.z>L.H-p.r){ p.z=L.H-p.r; p.hitZ=1; }
+      if(p.y>3.2) p.y=3.2;                            // 天井
       propCollide(p,dt);
     }
+  }
+  // 床と壁：ほとんどはねず、床ではこすれて止まっていく
+  for(const p of rd.pts){
+    if(p.hitF || p.y<=p.r+0.002){
+      const vy=p.y-p.py; if(vy<0) p.py=p.y+vy*0.18;
+      p.px=p.x-(p.x-p.px)*0.965; p.pz=p.z-(p.z-p.pz)*0.965;
+    }
+    if(p.hitX){ const vx=p.x-p.px; if(vx*p.hitX>0) p.px=p.x+vx*0.3; p.hitX=0; }
+    if(p.hitZ){ const vz=p.z-p.pz; if(vz*p.hitZ>0) p.pz=p.z+vz*0.3; p.hitZ=0; }
   }
   // 物の動き
   for(const pr of F3.props){
@@ -1634,6 +1677,9 @@ function drawRagdoll(items){
     items.push({d:depthOf(ft)-0.005, f:()=>{ const q=toCam(ft); if(q.z<NEAR) return; const p=prj(q);
       ctx.fillStyle='#ececec'; ctx.strokeStyle='#888'; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(p.x,p.y,0.07*p.s,0,Math.PI*2); ctx.fill(); ctx.stroke(); }});
   }
+  // 首と手
+  limb(rdMid(P3.lSh,P3.rSh),lerp(rdMid(P3.lSh,P3.rSh),P3.head,0.6),SKIN,0.08);
+  for(const hn of ['lHa','rHa']){ const hp=P3[hn]; items.push({d:depthOf(hp)-0.004, f:()=>{ const q=toCam(hp); if(q.z<NEAR) return; const p=prj(q); ctx.fillStyle=SKIN; ctx.strokeStyle=SKIN_D; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(p.x,p.y,0.05*p.s,0,7); ctx.fill(); ctx.stroke(); }}); }
   // 胴体（シャツと半ズボン）
   const tor=[P3.lSh,P3.rSh,P3.rHip,P3.lHip];
   const tc=v3((P3.lSh.x+P3.rSh.x+P3.lHip.x+P3.rHip.x)/4,(P3.lSh.y+P3.rSh.y+P3.lHip.y+P3.rHip.y)/4,(P3.lSh.z+P3.rSh.z+P3.lHip.z+P3.rHip.z)/4);
