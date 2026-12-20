@@ -768,7 +768,17 @@ function shortsColor(look){ return look.color==='navy' ? '#1c2440' : '#2e3d6b'; 
 function headSide(c,hx,hy,r,look,o){
   o=o||{};
   const hc=hairColor(look);
-  if(look.hair==='long'){ c.fillStyle=hc; ell(c,hx-r*0.9,hy+r*0.1,r*0.75,r*0.5); c.fill(); }
+  const girl=look.g==='girl';
+  if(look.hair==='long' && girl){ // 女の子のながい髪：ポニーテール（後ろにゆれる）＋リボン
+    const sw=Math.sin((o.t||0)*9)*r*0.12;
+    c.fillStyle=hc; c.beginPath(); c.moveTo(hx-r*0.55,hy-r*0.75);
+    c.quadraticCurveTo(hx-r*1.7,hy-r*0.9+sw,hx-r*1.95,hy+r*0.35+sw);
+    c.quadraticCurveTo(hx-r*1.35,hy-r*0.05+sw,hx-r*0.75,hy-r*0.05); c.closePath(); c.fill();
+    c.fillStyle='#ff4f7e'; ell(c,hx-r*0.78,hy-r*0.62,r*0.2,r*0.28); c.fill(); ell(c,hx-r*0.78,hy-r*0.22,r*0.2,r*0.24); c.fill();
+  } else if(look.hair==='long'){ c.fillStyle=hc; ell(c,hx-r*0.9,hy+r*0.1,r*0.75,r*0.5); c.fill(); }
+  if(girl && look.hair!=='long'){ // 女の子のみじかい髪・帽子：あごまでのおかっぱ
+    c.fillStyle=hc; ell(c,hx-r*0.32,hy+r*0.32,r*0.78,r*0.72); c.fill();
+  }
   if(look.hair==='cap'){
     c.fillStyle=SKIN; ell(c,hx,hy,r,r); c.fill(); c.strokeStyle=OUT; c.lineWidth=0.02; c.stroke();
     c.fillStyle='#e23b3b'; c.beginPath(); c.arc(hx-r*0.05,hy,r*1.04,Math.PI*0.62,Math.PI*1.86); c.closePath(); c.fill();
@@ -779,8 +789,16 @@ function headSide(c,hx,hy,r,look,o){
     c.fillStyle=SKIN; ell(c,hx+r*0.18,hy+r*0.12,r*0.82,r*0.8); c.fill();
     c.fillStyle=hc; c.beginPath(); c.moveTo(hx-r*0.5,hy-r*0.9); c.quadraticCurveTo(hx+r*0.6,hy-r*1.15,hx+r*0.95,hy-r*0.2);
     c.quadraticCurveTo(hx+r*0.5,hy-r*0.45,hx+r*0.1,hy-r*0.35); c.closePath(); c.fill();
-    if(look.g==='girl'){ c.fillStyle='#ff6f91'; ell(c,hx-r*0.2,hy-r*0.85,r*0.22,r*0.15); c.fill(); }
+    if(girl){ // まっすぐな前髪と、ほおにかかる髪、ピンクの髪どめ
+      c.fillStyle=hc; c.beginPath(); c.moveTo(hx+r*0.05,hy-r*0.1); c.lineTo(hx+r*0.95,hy-r*0.18); c.lineTo(hx+r*0.98,hy-r*0.42); c.lineTo(hx+r*0.1,hy-r*0.55); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(hx-r*0.05,hy-r*0.2); c.quadraticCurveTo(hx+r*0.15,hy+r*0.5,hx+r*0.05,hy+r*0.92); c.lineTo(hx-r*0.3,hy+r*0.9); c.closePath(); c.fill();
+      c.fillStyle='#ff6f91'; ell(c,hx+r*0.15,hy-r*0.72,r*0.24,r*0.13); c.fill();
+    } else if(look.hair==='short'){ // 男の子：つんつん頭
+      c.beginPath(); c.moveTo(hx-r*0.85,hy-r*0.45); c.lineTo(hx-r*1.2,hy-r*0.75); c.lineTo(hx-r*0.75,hy-r*0.8); c.lineTo(hx-r*0.85,hy-r*1.2);
+      c.lineTo(hx-r*0.35,hy-r*1.0); c.lineTo(hx-r*0.25,hy-r*1.35); c.lineTo(hx+r*0.15,hy-r*1.0); c.closePath(); c.fill();
+    }
   }
+  if(girl && look.hair==='cap'){ c.fillStyle=hc; c.beginPath(); c.moveTo(hx-r*0.1,hy-r*0.1); c.quadraticCurveTo(hx+r*0.15,hy+r*0.5,hx+r*0.05,hy+r*0.9); c.lineTo(hx-r*0.3,hy+r*0.88); c.closePath(); c.fill(); }
   // 顔
   if(o.xeyes){
     c.strokeStyle='#3a2418'; c.lineWidth=r*0.12; const ex=hx+r*0.5, ey=hy+r*0.02, k=r*0.16;
@@ -881,7 +899,13 @@ function drawStand(c,x,y,s,look,t,o){
   if(o.pose==='carry'){ c.fillStyle='#3d7fd0'; c.beginPath(); c.moveTo(hr[0]-0.08,hr[1]+0.03); c.lineTo(hr[0]+0.08,hr[1]+0.03); c.lineTo(hr[0]+0.06,hr[1]+0.17); c.lineTo(hr[0]-0.06,hr[1]+0.17); c.closePath(); c.fill(); c.strokeStyle='#bbb'; c.lineWidth=0.015; c.beginPath(); c.arc(hr[0],hr[1]+0.04,0.07,Math.PI,0); c.stroke(); }
   // 頭
   const hy=-0.38, r=o.teacher?0.22:0.26;
-  if(look.hair==='long' && !o.teacher){ c.fillStyle=hc; rr(c,-r*1.05,hy-r*0.6,r*2.1,r*1.75,r*0.6); c.fill(); }
+  const girl=look.g==='girl' && !o.teacher;
+  if(look.hair==='long' && girl){ // 女の子のながい髪：ふたつ結び（左右にたれる）
+    c.fillStyle=hc;
+    for(const sd of [-1,1]){ c.beginPath(); c.moveTo(sd*r*0.8,hy-r*0.35); c.quadraticCurveTo(sd*r*1.55,hy+r*0.1,sd*r*1.3,hy+r*1.05);
+      c.quadraticCurveTo(sd*r*1.05,hy+r*0.5,sd*r*0.75,hy+r*0.15); c.closePath(); c.fill(); }
+  } else if(look.hair==='long' && !o.teacher){ c.fillStyle=hc; rr(c,-r*1.05,hy-r*0.6,r*2.1,r*1.75,r*0.6); c.fill(); }
+  if(girl && look.hair!=='long'){ c.fillStyle=hc; rr(c,-r*1.1,hy-r*0.5,r*2.2,r*1.25,r*0.35); c.fill(); } // おかっぱ（あごまで）
   c.fillStyle=SKIN; ell(c,0,hy,r,r*0.96); c.fill(); c.strokeStyle='rgba(90,60,40,.4)'; c.lineWidth=0.015; c.stroke();
   if(o.teacher){
     c.fillStyle='#3a2a22'; c.beginPath(); c.arc(0,hy,r*1.02,Math.PI*1.02,Math.PI*1.98); c.quadraticCurveTo(r*0.3,hy-r*0.5,-r*0.2,hy-r*0.35); c.closePath(); c.fill();
@@ -894,8 +918,13 @@ function drawStand(c,x,y,s,look,t,o){
   } else {
     c.fillStyle=hc; c.beginPath(); c.arc(0,hy,r*1.03,Math.PI*1.05,Math.PI*1.95); c.quadraticCurveTo(r*0.5,hy-r*0.35,0,hy-r*0.45); c.quadraticCurveTo(-r*0.5,hy-r*0.35,-r*1.0,hy-r*0.1); c.closePath(); c.fill();
     if(look.hair==='short' && look.g!=='girl'){ c.beginPath(); c.moveTo(-r*0.4,hy-r*0.95); c.lineTo(-r*0.25,hy-r*1.2); c.lineTo(-r*0.05,hy-r*0.98); c.lineTo(r*0.15,hy-r*1.18); c.lineTo(r*0.3,hy-r*0.95); c.fill(); }
-    if(look.g==='girl'){ c.fillStyle='#ff6f91'; ell(c,r*0.6,hy-r*0.75,r*0.22,r*0.14); c.fill(); }
+    if(girl){ // まっすぐな前髪
+      c.beginPath(); c.moveTo(-r*0.95,hy-r*0.15); c.lineTo(r*0.95,hy-r*0.15); c.lineTo(r*0.9,hy-r*0.6); c.lineTo(-r*0.9,hy-r*0.6); c.closePath(); c.fill();
+      if(look.hair==='long'){ c.fillStyle='#ff4f7e'; for(const sd of [-1,1]){ ell(c,sd*r*0.88,hy-r*0.38,r*0.14,r*0.2); c.fill(); } }
+      else { c.fillStyle='#ff6f91'; ell(c,r*0.55,hy-r*0.72,r*0.24,r*0.13); c.fill(); }
+    }
   }
+  if(girl && look.hair==='cap'){ c.fillStyle='#ff6f91'; ell(c,r*0.8,hy+r*0.25,r*0.12,r*0.08); c.fill(); }
   // 顔
   const ex=face*0.0;
   if(o.surprised){ c.fillStyle='#3a2418'; ell(c,ex-r*0.35,hy+r*0.1,r*0.12,r*0.15); c.fill(); ell(c,ex+r*0.35,hy+r*0.1,r*0.12,r*0.15); c.fill(); ell(c,ex,hy+r*0.5,r*0.1,r*0.12); c.fill(); }
@@ -1419,58 +1448,100 @@ function staticBox(kind,x0,x1,z0,z1,h,col){
 }
 
 /* --- 人形（体のつながりを点と棒であらわす） --- */
-// 体の重さ：胴体と頭が重く、手足の先は軽い（本物の人の体に近い動きになる）
-const RD_NAMES=['head','lSh','rSh','lHip','rHip','lEl','rEl','lHa','rHa','lKn','rKn','lFt','rFt'];
-const RD_MASS={head:2.2,lSh:3,rSh:3,lHip:3.4,rHip:3.4,lEl:0.9,rEl:0.9,lHa:0.5,rHa:0.5,lKn:1.4,rKn:1.4,lFt:0.6,rFt:0.6};
+// 胴体は「胸」と「おなか」の2つに分かれていて、背骨のところで曲がる。首も曲がる。
+// 重さ：胴体と頭が重く、手足の先は軽い（本物の人の体に近い動きになる）
+const RD_NAMES=['head','lSh','rSh','lMid','rMid','lHip','rHip','lEl','rEl','lHa','rHa','lKn','rKn','lFt','rFt','ch','bk'];
+const RD_MASS={head:2.4,lSh:2.4,rSh:2.4,lMid:2.4,rMid:2.4,lHip:3.0,rHip:3.0,lEl:0.9,rEl:0.9,lHa:0.5,rHa:0.5,lKn:1.5,rKn:1.5,lFt:0.6,rFt:0.6,ch:1.2,bk:1.2};
 function buildRagdoll(x0,z0,d,look){
   const S=0.85, P3={}, pts=[];
   const put=(n,fx,y,sz,r)=>{ const p={n,x:x0+d*fx*S,y:y*S,z:z0+sz*S,px:0,py:0,pz:0,r,w:1/RD_MASS[n]}; p.px=p.x;p.py=p.y;p.pz=p.z; P3[n]=p; pts.push(p); };
-  put('head', 0.12,0.5, 0,0.13);
+  put('head', 0.16,0.5, 0,0.13);
   put('lSh',-0.06,0.46,-0.14,0.08); put('rSh',-0.06,0.46,0.14,0.08);
+  put('lMid',-0.27,0.53,-0.12,0.09); put('rMid',-0.27,0.53,0.12,0.09);
   put('lHip',-0.48,0.58,-0.1,0.08); put('rHip',-0.48,0.58,0.1,0.08);
   put('lEl', 0.1,0.26,-0.17,0.05); put('rEl', 0.1,0.26,0.17,0.05);
   put('lHa', 0.3,0.05,-0.13,0.045); put('rHa', 0.3,0.05,0.13,0.045);
   put('lKn',-0.55,0.16,-0.13,0.06); put('rKn',-0.55,0.16,0.13,0.06);
   put('lFt',-0.88,0.07,-0.14,0.05); put('rFt',-0.88,0.07,0.14,0.05);
   const sticks=[];
-  const link=(a,b,mode)=>{ const A=P3[a],B=P3[b]; sticks.push({a:A,b:B,len:Math.hypot(A.x-B.x,A.y-B.y,A.z-B.z),mode:mode||'fix'}); };
-  // 胴体（かたい箱）と首
-  link('lSh','rSh'); link('lHip','rHip'); link('lSh','lHip'); link('rSh','rHip'); link('lSh','rHip'); link('rSh','lHip');
-  link('head','lSh'); link('head','rSh'); link('head','lHip'); link('head','rHip');
+  const dist=(A,B)=>Math.hypot(A.x-B.x,A.y-B.y,A.z-B.z);
+  const link=(a,b)=>{ const A=P3[a],B=P3[b]; sticks.push({a:A,b:B,len:dist(A,B),mode:'fix'}); };
+  const minL=(a,b,k)=>{ const A=P3[a],B=P3[b]; sticks.push({a:A,b:B,len:dist(A,B)*k,mode:'min'}); };
+  // 胸（かたい箱）とおなか（かたい箱）。間の lMid-rMid のところで背骨が曲がる
+  link('lSh','rSh'); link('lSh','lMid'); link('rSh','rMid'); link('lSh','rMid'); link('rSh','lMid');
+  link('lMid','rMid'); link('lMid','lHip'); link('rMid','rHip'); link('lMid','rHip'); link('rMid','lHip'); link('lHip','rHip');
+  // 首：頭は両肩とつながり、うなずく向きに曲がる
+  link('head','lSh'); link('head','rSh');
   // 手足
   link('lSh','lEl'); link('lEl','lHa'); link('rSh','rEl'); link('rEl','rHa');
   link('lHip','lKn'); link('lKn','lFt'); link('rHip','rKn'); link('rKn','rFt');
-  // ひじ・ひざが小さくたたまれすぎないように（この長さより縮まない）
-  for(const [a,b,k] of [['lSh','lHa',0.5],['rSh','rHa',0.5],['lHip','lFt',0.55],['rHip','rFt',0.55]]){
-    const A=P3[a],B=P3[b]; sticks.push({a:A,b:B,len:Math.hypot(A.x-B.x,A.y-B.y,A.z-B.z)*k,mode:'min'}); }
-  // 体の「前」の向き（はじめは床の方を向いている）
+  // 折れすぎ防止（この長さより縮まない）
+  minL('lSh','lHa',0.5); minL('rSh','rHa',0.5); minL('lHip','lFt',0.55); minL('rHip','rFt',0.55);
+  // 胸の前（ch）と背中（bk）の点：体に厚みを持たせ、背骨と首の曲がる大きさの限度に使う
   const rd={P:P3, pts, sticks, look, fs:1};
-  const f0=rdFrame(rd); rd.fs = f0.front.y>0 ? -1 : 1;
+  const f0=rdFrameOf(rd,P3.lSh,P3.rSh,P3.lMid,P3.rMid); rd.fs = f0.front.y>0 ? -1 : 1;  // 「前」＝おなかの向き
+  const U0=rdFrameOf(rd,P3.lSh,P3.rSh,P3.lMid,P3.rMid), D0=rdFrameOf(rd,P3.lMid,P3.rMid,P3.lHip,P3.rHip);
+  const addPt=(n,q,r)=>{ const p={n,x:q.x,y:q.y,z:q.z,px:q.x,py:q.y,pz:q.z,r,w:1/RD_MASS[n]}; P3[n]=p; pts.push(p); };
+  addPt('ch', v3(U0.top.x+U0.front.x*0.1, U0.top.y+U0.front.y*0.1, U0.top.z+U0.front.z*0.1), 0.08);   // 首のつけ根の前（ちょうつがいと同じ高さ）
+  addPt('bk', v3(D0.top.x-D0.front.x*0.1, D0.top.y-D0.front.y*0.1, D0.top.z-D0.front.z*0.1), 0.08);   // 背骨の曲がる所の後ろ
+  link('ch','lSh'); link('ch','rSh'); link('ch','lMid'); link('ch','rMid');
+  link('bk','lMid'); link('bk','rMid'); link('bk','lHip'); link('bk','rHip');
+  // ちょうつがいのまわりに点を回したときの、きょりの「いちばん短い〜いちばん長い」を調べて、その間に保つ
+  const rotAbout=(p,o,ax,th)=>{ const v=vsub(p,o), c=Math.cos(th), s=Math.sin(th), kd=vdot(ax,v), cr=vcross(ax,v);
+    return v3(o.x+v.x*c+cr.x*s+ax.x*kd*(1-c), o.y+v.y*c+cr.y*s+ax.y*kd*(1-c), o.z+v.z*c+cr.z*s+ax.z*kd*(1-c)); };
+  const rangeL=(mv,ref,o1,o2,front,aBack,aFwd)=>{
+    const ax=vnorm(vsub(o2,o1)); let sgn=1;
+    const t=rotAbout(mv,o1,ax,0.05); if(vdot(vsub(t,mv),front)<0) sgn=-1;   // ＋の角度が「前へ曲げる」向きになるように
+    let mn=1e9,mx=0; for(let i=0;i<=40;i++){ const th=aBack+(aFwd-aBack)*i/40, q=rotAbout(mv,o1,ax,th*sgn), dd=dist(q,ref); mn=Math.min(mn,dd); mx=Math.max(mx,dd); }
+    sticks.push({a:mv,b:ref,len:mn,max:mx,mode:'range'});
+  };
+  // 背骨：後ろへ 30度、前へ 95度まで（肩と背中の点のきょり）
+  rangeL(P3.lSh,P3.bk,P3.lMid,P3.rMid,D0.front,-0.5,1.5); rangeL(P3.rSh,P3.bk,P3.lMid,P3.rMid,D0.front,-0.5,1.5);
+  // 首：はじめは前を見るため少し上を向いている。そこから後ろへ 35度、前へ 85度まで（頭と胸の前の点のきょり）
+  rangeL(P3.head,P3.ch,P3.lSh,P3.rSh,U0.front,-0.6,1.45);
+  // さらに、頭とおなか・肩と腰のきょりでも限度をかける（ぐるっと一回転して裏返らないように）
+  rangeL(P3.head,P3.lMid,P3.lSh,P3.rSh,U0.front,-0.6,1.45); rangeL(P3.head,P3.rMid,P3.lSh,P3.rSh,U0.front,-0.6,1.45);
+  rangeL(P3.lSh,P3.lHip,P3.lMid,P3.rMid,D0.front,-0.5,1.5); rangeL(P3.rSh,P3.rHip,P3.lMid,P3.rMid,D0.front,-0.5,1.5);
   return rd;
 }
 function rdMid(a,b){ return v3((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2); }
-function rdFrame(rd){
-  const P=rd.P, sm=rdMid(P.lSh,P.rSh), hm=rdMid(P.lHip,P.rHip);
-  const up=vnorm(vsub(sm,hm)), right=vnorm(vsub(P.rSh,P.lSh));
-  const c=vcross(right,up), front=vnorm(v3(c.x*rd.fs,c.y*rd.fs,c.z*rd.fs));
-  return {sm,hm,up,right,front};
+// a,b＝上の左右、c,d＝下の左右。up（上）、right（右）、front（おなかの向き）を返す
+function rdFrameOf(rd,a,b,c,d){
+  const top=rdMid(a,b), bot=rdMid(c,d), up=vnorm(vsub(top,bot)), right=vnorm(vsub(b,a));
+  const cr=vnorm(vcross(right,up));
+  return {top,bot,up,right,front:v3(cr.x*rd.fs,cr.y*rd.fs,cr.z*rd.fs),len:Math.hypot(top.x-bot.x,top.y-bot.y,top.z-bot.z)};
 }
+function rdFrame(rd){ const P=rd.P; return rdFrameOf(rd,P.lSh,P.rSh,P.lHip,P.rHip); }
 function rdMove(p,dx,dy,dz,k){ p.x+=dx*k; p.y+=dy*k; p.z+=dz*k; }
-// 関節の曲がる向き：ひざは前へ、ひじは後ろへだけ曲がる。脚は後ろへ反りすぎない。
+// A のグループを dir の向きへ、B のグループを反対へ、重さに応じて動かす（体全体の勢いは変えない）
+function rdPush(A,B,dx,dy,dz,c){
+  let mA=0,mB=0; for(const p of A) mA+=1/p.w; for(const p of B) mB+=1/p.w;
+  const wA=1/mA, wB=1/mB, kA=c*wA/(wA+wB), kB=-c*wB/(wA+wB);
+  for(const p of A) rdMove(p,dx,dy,dz,kA); for(const p of B) rdMove(p,dx,dy,dz,kB);
+}
+// 関節の曲がる向きと、曲がる大きさの限度（本物の人の体の限度に近づける）
 function rdJoints(rd){
-  const P=rd.P, F=rdFrame(rd), fr=F.front;
+  const P=rd.P;
+  const U=rdFrameOf(rd,P.lSh,P.rSh,P.lMid,P.rMid);   // 胸
+  const D=rdFrameOf(rd,P.lMid,P.rMid,P.lHip,P.rHip); // おなか・腰
   for(const s of ['l','r']){
-    // ひざ
-    const hip=P[s+'Hip'], kn=P[s+'Kn'], ft=P[s+'Ft'];
-    let m=rdMid(hip,ft), v=vsub(kn,m), f=vdot(v,fr);
-    if(f<0.03){ const c=(0.03-f); rdMove(kn,fr.x,fr.y,fr.z,c*0.8); rdMove(hip,fr.x,fr.y,fr.z,-c*0.1); rdMove(ft,fr.x,fr.y,fr.z,-c*0.1); }
-    // ももが後ろへ反りすぎない（前に対して -40度くらいまで）
-    const th=vsub(kn,hip), tl=Math.hypot(th.x,th.y,th.z)||1, tf=vdot(th,fr)/tl;
-    if(tf<-0.45){ const c=(-0.45-tf)*tl; rdMove(kn,fr.x,fr.y,fr.z,c*0.6); }
-    // ひじ
-    const sh=P[s+'Sh'], el=P[s+'El'], ha=P[s+'Ha'];
-    m=rdMid(sh,ha); v=vsub(el,m); f=vdot(v,fr);
-    if(f>-0.02){ const c=(f+0.02); rdMove(el,fr.x,fr.y,fr.z,-c*0.8); rdMove(sh,fr.x,fr.y,fr.z,c*0.1); rdMove(ha,fr.x,fr.y,fr.z,c*0.1); }
+    const sg = s==='l' ? -1 : 1;
+    // ひざ：前にだけ曲がる（後ろへは曲がらない）
+    const hip=P[s+'Hip'], kn=P[s+'Kn'], ft=P[s+'Ft'], fr=D.front;
+    let f=vdot(vsub(kn,rdMid(hip,ft)),fr);
+    if(f<0.01) rdPush([kn],[hip,ft],fr.x,fr.y,fr.z,(0.01-f)*0.8);
+    // もも：後ろへは 25度くらいまで、内がわへ交差しすぎない、外へ開きすぎない
+    const th=vsub(kn,hip), tl=Math.hypot(th.x,th.y,th.z)||1, tf=vdot(th,fr)/tl, tr=vdot(th,D.right)/tl*sg;
+    if(tf<-0.42) rdPush([kn],[hip],fr.x,fr.y,fr.z,(-0.42-tf)*tl*0.6);
+    if(tr<-0.12) rdPush([kn],[hip],D.right.x,D.right.y,D.right.z,(-0.12-tr)*tl*sg*0.6);
+    if(tr>0.75)  rdPush([kn],[hip],D.right.x,D.right.y,D.right.z,(0.75-tr)*tl*sg*0.6);
+    // ひじ：後ろにだけ曲がる
+    const sh=P[s+'Sh'], el=P[s+'El'], ha=P[s+'Ha'], fu=U.front;
+    f=vdot(vsub(el,rdMid(sh,ha)),fu);
+    if(f>-0.01) rdPush([el],[sh,ha],fu.x,fu.y,fu.z,-(f+0.01)*0.8);
+    // うで：体の中へめりこまない
+    const ua=vsub(el,sh), ul=Math.hypot(ua.x,ua.y,ua.z)||1, ur=vdot(ua,U.right)/ul*sg;
+    if(ur<-0.3) rdPush([el],[sh],U.right.x,U.right.y,U.right.z,(-0.3-ur)*ul*sg*0.6);
   }
 }
 function rdKick(rd,names,vx,vy,vz,dt){ for(const n of names){ const p=rd.P[n]; p.px-=vx*dt; p.py-=vy*dt; p.pz-=vz*dt; } }
@@ -1496,27 +1567,34 @@ function initFall3D(){
   }
   L.npcs.forEach((n,k)=>{ const p=npcPos(n,G.t); F3.people.push({x:p.x,z:p.y,look:NPC_LOOKS[(k+2)%NPC_LOOKS.length],low:n.type==='wiper',dir:p.dir}); });
   // 人形と、はじめの勢い
-  // 走っていた勢い（前向き）をそのまま持たせ、ぶつかった物で上半身が止められて、
-  // 下半身が前へ回りこむ……という本物の転び方を、物理の計算で起こす。
-  const rd=buildRagdoll(x0,z0,d,save.char); F3.rd=rd;
+  // 本物の事故の動き：走っていた勢いのまま、ぶつかった所（手・頭）だけが止められ、
+  // 重い腰と脚は前へ進み続けて体が前に回る。首はむち打ちのようにしなり、
+  // 腕はとっさに前へ伸びて（身を守ろうとして）、そのあと力が抜ける。
+  const rd=buildRagdoll(x0,z0,d,save.char); F3.rd=rd; F3.simT=0;
   const h=1/240; // 物理の1歩の時間（simStep と同じ）
   const ahead=cellAt(L,Math.floor(c.x+d*0.6),Math.max(0,Math.min(L.H-1,c.y)));
   const tall = c.kind==='wall' || ahead==='L' || ahead==='T';
-  const V=4.6;                                  // 走っていた速さ
-  const lower=['lHip','rHip','lKn','rKn','lFt','rFt'], upper=['head','lSh','rSh','lEl','rEl','lHa','rHa'];
+  const V=5.0;                                  // 走っていた速さ
+  const lower=['lHip','rHip','lKn','rKn','lFt','rFt'];
+  const rs=(R()<0.5?-1:1)*(0.6+R()*0.6);        // 体のひねり（毎回少しちがう）
   if(c.vy){ // 上下に動いてぶつかった：横から当たって、横回転しながら飛ぶ
-    rdKick(rd,RD_NAMES,d*V*0.8,2.6,c.vy*1.6,h);
-    rdKick(rd,lower,d*0.6,2.2,c.vy*0.8,h);
-  } else if(tall){ // 壁や高い物：頭から当たって、はね返りながら脚がふり上がる
-    rdKick(rd,RD_NAMES,d*V,2.4,(z0<L.H/2?1:-1)*0.5,h);
-    rdKick(rd,lower,d*0.8,3.0,0,h);
-  } else { // 机や人：手と頭が止められ、体が前へ回って放り出される
+    rdKick(rd,RD_NAMES,d*V*0.5,2.8,c.vy*2.2,h);
+    rdKick(rd,lower,0,2.6,c.vy*1.2,h);
+    rdKick(rd,['head','lSh','rSh'],0,0.4,-c.vy*1.4,h);
+  } else if(tall){ // 壁や高い物：頭から当たってはね返り、首がしなって、脚がふり上がる
+    rdKick(rd,RD_NAMES,d*V*0.85,2.2,0,h);
+    rdKick(rd,['head'],-d*3.2,1.0,0,h);
+    rdKick(rd,['lSh','rSh','lHa','rHa','lEl','rEl'],-d*1.6,0.6,0,h);
+    rdKick(rd,lower,d*0.5,3.8,0,h);
+  } else { // 机や人：手と頭が引っかかって止まり、腰から前へ回って放り出される
     rdKick(rd,RD_NAMES,d*V,2.8,(R()-0.5)*0.8,h);
-    rdKick(rd,lower,d*0.6,3.2,0,h);
-    rdKick(rd,['head','lSh','rSh'],0,0.8,0,h);
+    rdKick(rd,['lHa','rHa'],-d*1.8,1.2,0,h);
+    rdKick(rd,['head'],-d*1.3,0.5,0,h);
+    rdKick(rd,lower,d*0.8,3.6,0,h);
   }
-  // とっさに腕が開く
-  rdKick(rd,['lHa','lEl'],0,1.2,-1.4,h); rdKick(rd,['rHa','rEl'],0,1.0,1.5,h);
+  // 体のひねり（片方の肩が上がり、もう片方が下がる）と、とっさに開く腕
+  rdKick(rd,['lSh','lEl'],0,rs*0.9,0,h); rdKick(rd,['rSh','rEl'],0,-rs*0.9,0,h);
+  rdKick(rd,['lHa','lEl'],0,0.8,-1.2,h); rdKick(rd,['rHa','rEl'],0,0.7,1.3,h);
   // ぶつかった物をはじく
   for(const pr of F3.props){
     if(!pr.movable) continue;
@@ -1577,11 +1655,20 @@ function simStep(dt){
     p.x+=vx; p.y+=vy-g*dt*dt; p.z+=vz;
     p.hitF=false;
   }
+  // とっさの反射：ぶつかってから 0.35 秒だけ、腕を進む向きへ伸ばして身を守ろうとする（そのあと力が抜ける）
+  F3.simT+=dt;
+  if(F3.simT<0.35){ const P=rd.P, k=0.035*(1-F3.simT/0.35);
+    for(const s of ["l","r"]){ const sh=P[s+"Sh"], ha=P[s+"Ha"], el=P[s+"El"];
+      const tx=sh.x+F3.d*0.42, ty=Math.max(0.05,sh.y-0.25), tz=sh.z+(s==="l"?-0.08:0.08);
+      ha.x+=(tx-ha.x)*k; ha.y+=(ty-ha.y)*k; ha.z+=(tz-ha.z)*k;
+      el.x+=((sh.x+tx)/2-el.x)*k*0.5; el.y+=((sh.y+ty)/2+0.04-el.y)*k*0.5; el.z+=((sh.z+tz)/2-el.z)*k*0.5; }
+  }
   for(let it=0;it<12;it++){
     for(const s of rd.sticks){
       const dx=s.b.x-s.a.x, dy=s.b.y-s.a.y, dz=s.b.z-s.a.z, l=Math.hypot(dx,dy,dz)||1e-6;
       if(s.mode==='min' && l>=s.len) continue;      // 縮みすぎたときだけ押し返す
-      const ws=s.a.w+s.b.w, df=(l-s.len)/l/ws;        // 重い方は動きにくい
+      let tl=s.len; if(s.mode==='range'){ if(l<s.len) tl=s.len; else if(l>s.max) tl=s.max; else continue; }
+      const ws=s.a.w+s.b.w, df=(l-tl)/l/ws;           // 重い方は動きにくい
       rdMove(s.a,dx,dy,dz,df*s.a.w); rdMove(s.b,dx,dy,dz,-df*s.b.w);
     }
     rdJoints(rd);
@@ -1660,6 +1747,8 @@ function drawPerson3D(items,pe){
   items.push({d:depthOf(hp)-0.01, f:()=>{ const q=toCam(hp); if(q.z<NEAR) return; const p=prj(q), r=0.15*p.s;
     ctx.fillStyle=SKIN; ctx.beginPath(); ctx.arc(p.x,p.y,r,0,Math.PI*2); ctx.fill();
     ctx.fillStyle=look.hair==='cap'?'#e23b3b':hairColor(look); ctx.beginPath(); ctx.arc(p.x,p.y-r*0.15,r*1.02,Math.PI,Math.PI*2); ctx.fill();
+    if(look.g==='girl'){ ctx.fillStyle=hairColor(look); ctx.fillRect(p.x-r*1.05,p.y-r*0.2,r*0.35,r*0.95); ctx.fillRect(p.x+r*0.7,p.y-r*0.2,r*0.35,r*0.95);
+      if(look.hair==='long'){ ctx.beginPath(); ctx.arc(p.x-r*1.15,p.y+r*0.9,r*0.3,0,7); ctx.arc(p.x+r*1.15,p.y+r*0.9,r*0.3,0,7); ctx.fill(); } }
     ctx.fillStyle='#3a2418'; ctx.beginPath(); ctx.arc(p.x-r*0.35,p.y+r*0.15,r*0.12,0,7); ctx.arc(p.x+r*0.35,p.y+r*0.15,r*0.12,0,7); ctx.fill();
     ctx.strokeStyle='#a0442c'; ctx.lineWidth=Math.max(1,r*0.1); ctx.beginPath(); ctx.arc(p.x,p.y+r*0.5,r*0.14,0,Math.PI*2); ctx.stroke(); }});
 }
@@ -1681,25 +1770,48 @@ function drawRagdoll(items){
   limb(rdMid(P3.lSh,P3.rSh),lerp(rdMid(P3.lSh,P3.rSh),P3.head,0.6),SKIN,0.08);
   for(const hn of ['lHa','rHa']){ const hp=P3[hn]; items.push({d:depthOf(hp)-0.004, f:()=>{ const q=toCam(hp); if(q.z<NEAR) return; const p=prj(q); ctx.fillStyle=SKIN; ctx.strokeStyle=SKIN_D; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(p.x,p.y,0.05*p.s,0,7); ctx.fill(); ctx.stroke(); }}); }
   // 胴体（シャツと半ズボン）
-  const tor=[P3.lSh,P3.rSh,P3.rHip,P3.lHip];
-  const tc=v3((P3.lSh.x+P3.rSh.x+P3.lHip.x+P3.rHip.x)/4,(P3.lSh.y+P3.rSh.y+P3.lHip.y+P3.rHip.y)/4,(P3.lSh.z+P3.rSh.z+P3.lHip.z+P3.rHip.z)/4);
-  const body=(ws,col)=>()=>{ const ps=clipPoly(ws); if(!ps) return; const s=prj(toCam(tc)).s;
-    ctx.beginPath(); ps.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)); ctx.closePath();
-    ctx.fillStyle=col; ctx.fill(); ctx.strokeStyle=col; ctx.lineJoin='round'; ctx.lineWidth=Math.max(2,0.17*s); ctx.stroke(); };
-  items.push({d:depthOf(tc), f:body(tor,sc)});
-  items.push({d:depthOf(tc)-0.01, f:body([lerp(P3.lSh,P3.lHip,0.68),lerp(P3.rSh,P3.rHip,0.68),P3.rHip,P3.lHip],sh)});
+  // 胴体は太さのある「つつ」の形で描く（どの向きから見ても、うすい紙のようにならない）
+  const capsule=(a,b,col,w,dd)=>items.push({d:(depthOf(a)+depthOf(b))/2+(dd||0), f:()=>{
+    const qa=toCam(a), qb=toCam(b); if(qa.z<NEAR||qb.z<NEAR) return; const pa=prj(qa), pb=prj(qb), lw=Math.max(2,w*(pa.s+pb.s)/2);
+    ctx.lineCap='round'; ctx.strokeStyle='rgba(40,30,30,.45)'; ctx.lineWidth=lw+2;
+    ctx.beginPath(); ctx.moveTo(pa.x,pa.y); ctx.lineTo(pb.x,pb.y); ctx.stroke();
+    ctx.strokeStyle=col; ctx.lineWidth=lw; ctx.stroke(); }});
+  const smid=rdMid(P3.lSh,P3.rSh), mmid=rdMid(P3.lMid,P3.rMid), hmid=rdMid(P3.lHip,P3.rHip);
+  capsule(lerp(smid,mmid,0.12),mmid,sc,0.27);                 // 胸
+  capsule(P3.lSh,P3.rSh,sc,0.15,-0.003);                       // 肩はば
+  capsule(mmid,lerp(mmid,hmid,0.45),sc,0.25);                  // おなか
+  capsule(lerp(mmid,hmid,0.4),hmid,sh,0.27,-0.002);            // 半ズボン
+  capsule(P3.lHip,P3.rHip,sh,0.15,-0.004);
   // 頭
   const hd=P3.head, nk=lerp(P3.lSh,P3.rSh,0.5);
   items.push({d:depthOf(hd)-0.02, f:()=>{
     const q=toCam(hd); if(q.z<NEAR) return; const p=prj(q), r=0.14*p.s;
     const qn=toCam(nk); const pn=qn.z>NEAR?prj(qn):p;
     let ux=p.x-pn.x, uy=p.y-pn.y; const ul=Math.hypot(ux,uy)||1; ux/=ul; uy/=ul;   // 首から頭への向き
+    const girl=look.g==='girl', hcol=hairColor(look), vx=-uy, vy=ux;
+    if(girl && look.hair==='long'){ // ポニーテール（頭の後ろ上から、なびく）
+      ctx.fillStyle=hcol; ctx.beginPath(); ctx.ellipse(p.x+ux*r*1.25,p.y+uy*r*1.25,r*0.42,r*0.75,Math.atan2(uy,ux)+Math.PI/2+0.4,0,7); ctx.fill();
+      ctx.fillStyle='#ff4f7e'; ctx.beginPath(); ctx.arc(p.x+ux*r*0.85+vx*r*0.2,p.y+uy*r*0.85+vy*r*0.2,r*0.2,0,7); ctx.arc(p.x+ux*r*0.85-vx*r*0.2,p.y+uy*r*0.85-vy*r*0.2,r*0.2,0,7); ctx.fill();
+    }
+    if(look.g!=='girl' && look.hair==='short'){ // 男の子：つんつん頭
+      ctx.fillStyle=hcol; ctx.beginPath();
+      for(const sd of [-0.6,0,0.6]){ const bx=p.x+ux*r*0.8+vx*sd*r, by=p.y+uy*r*0.8+vy*sd*r;
+        ctx.moveTo(bx+vx*r*0.3,by+vy*r*0.3); ctx.lineTo(bx+ux*r*0.55+vx*sd*r*0.3,by+uy*r*0.55+vy*sd*r*0.3); ctx.lineTo(bx-vx*r*0.3,by-vy*r*0.3); }
+      ctx.fill();
+    }
     ctx.fillStyle=SKIN; ctx.beginPath(); ctx.arc(p.x,p.y,r,0,Math.PI*2); ctx.fill(); ctx.strokeStyle=OUT; ctx.lineWidth=1; ctx.stroke();
-    const hc = look.hair==='cap' ? '#e23b3b' : hairColor(look);
+    const hc = look.hair==='cap' ? '#e23b3b' : hcol;
     ctx.fillStyle=hc; ctx.beginPath(); ctx.arc(p.x+ux*r*0.25,p.y+uy*r*0.25,r*0.95,0,Math.PI*2); ctx.fill();
     ctx.fillStyle=SKIN; ctx.beginPath(); ctx.arc(p.x-ux*r*0.25,p.y-uy*r*0.25,r*0.72,0,Math.PI*2); ctx.fill();
+    if(girl){ // あごまでの横の髪と、まっすぐな前髪
+      ctx.fillStyle=hcol;
+      for(const sd of [-1,1]){ ctx.beginPath(); ctx.ellipse(p.x+vx*sd*r*0.78-ux*r*0.15,p.y+vy*sd*r*0.78-uy*r*0.15,r*0.3,r*0.62,Math.atan2(uy,ux)+Math.PI/2,0,7); ctx.fill(); }
+      ctx.beginPath(); ctx.moveTo(p.x+ux*r*0.2+vx*r*0.7,p.y+uy*r*0.2+vy*r*0.7); ctx.lineTo(p.x+ux*r*0.2-vx*r*0.7,p.y+uy*r*0.2-vy*r*0.7);
+      ctx.lineTo(p.x+ux*r*0.6-vx*r*0.7,p.y+uy*r*0.6-vy*r*0.7); ctx.lineTo(p.x+ux*r*0.6+vx*r*0.7,p.y+uy*r*0.6+vy*r*0.7); ctx.closePath(); ctx.fill();
+      if(look.hair!=='long'){ ctx.fillStyle='#ff6f91'; ctx.beginPath(); ctx.arc(p.x+ux*r*0.55+vx*r*0.5,p.y+uy*r*0.55+vy*r*0.5,r*0.16,0,7); ctx.fill(); }
+    }
     // ×の目
-    const ex=p.x-ux*r*0.25, ey=p.y-uy*r*0.25, vx=-uy, vy=ux, k=r*0.13;
+    const ex=p.x-ux*r*0.25, ey=p.y-uy*r*0.25, k=r*0.13;
     ctx.strokeStyle='#3a2418'; ctx.lineWidth=Math.max(1,r*0.11);
     for(const sd of [-1,1]){ const cx=ex+vx*sd*r*0.3, cy=ey+vy*sd*r*0.3;
       ctx.beginPath(); ctx.moveTo(cx-k,cy-k); ctx.lineTo(cx+k,cy+k); ctx.moveTo(cx-k,cy+k); ctx.lineTo(cx+k,cy-k); ctx.stroke(); }
