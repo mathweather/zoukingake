@@ -801,6 +801,7 @@ function headSide(c,hx,hy,r,look,o){
 function drawCrawl(c,x,y,s,look,face,t,o){
   o=o||{};
   c.save(); c.translate(x,y); if(o.rot) c.rotate(o.rot); c.scale(face*s*(o.scale||1), s*(o.scale||1));
+  if(o.pivot) c.translate(-0.43,0); // 雑巾の位置を中心にする（ターンの支点）
   c.lineCap='round'; c.lineJoin='round';
   if(!o.noShadow){ c.fillStyle='rgba(0,0,0,.18)'; ell(c,-0.08,0.12,0.6,0.24); c.fill(); }
   const k = o.still?0:Math.sin(t*16);
@@ -821,8 +822,8 @@ function drawCrawl(c,x,y,s,look,face,t,o){
   }
   if(!o.noRag){
     c.save(); c.translate(0.42+k*0.02,0); c.rotate(k*0.04);
-    c.fillStyle='#fbfbf6'; rr(c,-0.1,-0.23,0.22,0.46,0.04); c.fill(); c.strokeStyle='#9aa'; c.lineWidth=0.015; c.stroke();
-    c.setLineDash([0.03,0.025]); c.strokeStyle='#7c8fa8'; c.lineWidth=0.012; c.strokeRect(-0.07,-0.19,0.16,0.38); c.setLineDash([]);
+    c.fillStyle='#fbfbf6'; rr(c,-0.12,-0.31,0.25,0.62,0.05); c.fill(); c.strokeStyle='#9aa'; c.lineWidth=0.018; c.stroke();
+    c.setLineDash([0.035,0.03]); c.strokeStyle='#7c8fa8'; c.lineWidth=0.014; c.strokeRect(-0.085,-0.27,0.18,0.54); c.setLineDash([]);
     c.restore();
     c.fillStyle=SKIN; ell(c,0.37,-0.13,0.055,0.05); c.fill(); ell(c,0.37,0.13,0.055,0.05); c.fill();
   }
@@ -902,6 +903,9 @@ const NPC_LOOKS = [
 
 /* ---------- ゲームの進行 ---------- */
 let scene='title', G=null, lvIdx=0, cdT=0, cdStep=-1, cdFast=false, goT=0, failT=0, clearT=0, clearInfo=null;
+const KID = 0.62;        // 雑巾がけの子の大きさ（1マスに対して）
+const TURN_DUR = 0.22;   // ターンの動きの長さ（秒）
+let turnFx = null;       // ターン中の見た目 {t, old, sigma}
 let particles=[], drops=[], lastTime=performance.now(), menuT=0, prevScene=null;
 const $ = id=>document.getElementById(id);
 const SCREENS=['title','howto','levels','chara','settings','pause','fail','clear'];
@@ -911,7 +915,7 @@ function setHud(on){ $('hud').classList.toggle('show',on); $('btnPause').classLi
 function goTitle(){ scene='title'; G=null; layoutFor(parseLevel(5)); show('title'); setHud(false); SND.playSong('menu'); }
 function goLevels(){ scene='levels'; G=null; layoutFor(parseLevel(5)); renderLevels(); show('levels'); setHud(false); SND.playSong('menu'); }
 function startLevel(i){
-  lvIdx=i; G=newGame(i); layoutFor(G.L); particles=[]; drops=[];
+  lvIdx=i; G=newGame(i); layoutFor(G.L); particles=[]; drops=[]; turnFx=null;
   scene='countdown'; cdT=0; cdStep=-1; cdFast=false; goT=0;
   show(null); setHud(true); updateHud();
   SND.stopSong(); SND.song=null;
@@ -946,6 +950,7 @@ function update(dt){
     }
   } else if(scene==='play'){
     goT=Math.max(0,goT-dt);
+    if(turnFx){ turnFx.t+=dt; if(turnFx.t>=TURN_DUR) turnFx=null; }
     const prevCount=G.wipedCount;
     step(G, Math.min(dt,0.05));
     if(G.wipeLog.length){
@@ -1065,18 +1070,18 @@ function drawGame(){
     const p=npcPos(n,nt), look=NPC_LOOKS[(k+2)%NPC_LOOKS.length];
     const hitMe = G.crash && G.crash.kind==='npc' && G.crash.npc===k;
     const anim = (scene==='play')?menuT:0;
-    if(n.type==='wiper') actors.push({y:p.y, f:()=>drawCrawl(ctx,P(p.x),Q(p.y),cs*1.0,look,p.dir,anim,{xeyes:false})});
+    if(n.type==='wiper') actors.push({y:p.y, f:()=>drawCrawl(ctx,P(p.x),Q(p.y),cs*KID,look,p.dir,anim,{pivot:true})});
     else if(n.type==='broom') actors.push({y:p.y, f:()=>drawStand(ctx,P(p.x),Q(p.y-0.05),cs*1.0,look,anim+k,{pose:'broom',surprised:hitMe})});
     else actors.push({y:p.y, f:()=>drawStand(ctx,P(p.x),Q(p.y-0.05),cs*1.0,look,anim+k,{pose:'carry',surprised:hitMe})});
     if(hitMe && scene==='fail') actors.push({y:p.y+0.01,f:()=>{ ctx.fillStyle='#e0402a'; ctx.font=`bold ${cs*0.6}px sans-serif`; ctx.textAlign='center'; ctx.fillText('！',P(p.x),Q(p.y-1.0)); ctx.textAlign='left'; }});
   });
   if(scene==='fail') actors.push({y:G.crash.y+0.5, f:drawFall});
   else if(scene==='clearAnim'||scene==='clear'){
-    if(clearT<0.8) actors.push({y:G.y+0.5, f:()=>drawCrawl(ctx,P(G.x),Q(G.y+0.5),cs,save.char,G.dir,0,{still:true})});
-    else actors.push({y:G.y+0.5, f:()=>drawStand(ctx,P(G.x),Q(G.y+0.3),cs*1.5,save.char,clearT,{pose:'banzai'})});
+    if(clearT<0.8) actors.push({y:G.y+0.5, f:()=>drawCrawl(ctx,P(G.x),Q(G.y+0.5),cs*KID,save.char,G.dir,0,{still:true,pivot:true})});
+    else actors.push({y:G.y+0.5, f:()=>drawStand(ctx,P(G.x),Q(G.y+0.35),cs*1.1,save.char,clearT,{pose:'banzai'})});
   } else {
     const animT = scene==='play'?menuT:0;
-    actors.push({y:G.y+0.5, f:()=>drawCrawl(ctx,P(G.x),Q(G.y+0.5),cs,save.char,G.dir,animT,{})});
+    actors.push({y:G.y+0.5, f:()=>drawPlayer(animT)});
   }
   actors.sort((a,b)=>a.y-b.y).forEach(a=>a.f());
   drawSparkles();
@@ -1097,6 +1102,15 @@ function drawGame(){
     if(clearT>0.3 && scene==='clearAnim'){ const sc=Math.min(1,(clearT-0.3)/0.4); bigText('ピカピカ！',0.6+sc*0.5,'#fff8c0', G.y < G.L.H/2 ? VH*0.68 : VH*0.3); }
     if(clearT>1.4) drawTeacher(Math.min(1,(clearT-1.4)/0.7));
   }
+}
+// 雑巾がけの子（ターン中は雑巾を支点に体を回す）
+function drawPlayer(animT){
+  const x=P(G.x), y=Q(G.y+0.5), s=LAY.cs*KID;
+  if(!turnFx){ drawCrawl(ctx,x,y,s,save.char,G.dir,animT,{pivot:true}); return; }
+  const p=Math.min(1,turnFx.t/TURN_DUR), e = p<0.5 ? 2*p*p : 1-2*(1-p)*(1-p);
+  const ang = turnFx.sigma*Math.PI*e;
+  if(p<0.5) drawCrawl(ctx,x,y,s,save.char,turnFx.old,animT,{pivot:true,rot:ang});
+  else drawCrawl(ctx,x,y,s,save.char,-turnFx.old,animT,{pivot:true,rot:ang-turnFx.sigma*Math.PI});
 }
 function bigText(s,scale,col,yy){
   ctx.save(); ctx.translate(VW/2, yy||VH/2); ctx.scale(scale,scale);
@@ -1126,20 +1140,20 @@ function drawFall(){
   const e=(v)=>1-Math.pow(1-v,3);
   const air=Math.min(1,u/0.55), ea=e(air);
   const lift=Math.sin(air*Math.PI)*0.9;
-  const bx=c.x - c.dir*0.6*ea, by=c.y+0.5 + (c.vy||0)*0.3*ea;
+  const bx=c.x - c.dir*(0.27+0.4*ea), by=c.y+0.5 + (c.vy||0)*0.3*ea;
   const rot = c.dir*ea*Math.PI*3;
   const sc = 1+lift*0.3;
   // 影
-  ctx.fillStyle='rgba(0,0,0,.2)'; ell(ctx,P(bx),Q(by+0.15),cs*0.5*(1-lift*0.3),cs*0.18*(1-lift*0.3)); ctx.fill();
+  ctx.fillStyle='rgba(0,0,0,.2)'; ell(ctx,P(bx),Q(by+0.1),cs*0.36*(1-lift*0.3),cs*0.13*(1-lift*0.3)); ctx.fill();
   // 血のしずく（マンガっぽく少しだけ）
   for(const d of drops){ ctx.fillStyle='#d8323a'; ell(ctx,P(d.x),Q(d.y-d.z),cs*d.r*(d.rest?1.3:1),cs*d.r*(d.rest?0.8:1)); ctx.fill(); }
-  drawCrawl(ctx,P(bx),Q(by-lift),cs,save.char,c.dir,failT*0.3,{rot, scale:sc, noRag:true, still:true, noShadow:true,
+  drawCrawl(ctx,P(bx),Q(by-lift),cs*KID,save.char,c.dir,failT*0.3,{rot, scale:sc, noRag:true, still:true, noShadow:true,
     xeyes:u>0.12, bump:u>0.55?Math.min(1,(u-0.55)/0.2):0, blood:u>0.6});
   // 雑巾が宙を舞う
   const ru=Math.min(1,u/0.75), side=(c.y<G.L.H-1)?0.9:-0.9;
-  const rx=c.x + c.dir*0.4 - c.dir*1.8*e(ru), ry=c.y+0.5 + side*e(ru) - Math.sin(ru*Math.PI)*1.8;
+  const rx=c.x - c.dir*1.8*e(ru), ry=c.y+0.5 + side*e(ru) - Math.sin(ru*Math.PI)*1.8;
   ctx.save(); ctx.translate(P(rx),Q(ry)); ctx.rotate(ru*9*c.dir);
-  ctx.fillStyle='#fbfbf6'; rr(ctx,-cs*0.12,-cs*0.2,cs*0.24,cs*0.4,cs*0.04); ctx.fill(); ctx.strokeStyle='#8a9aa8'; ctx.lineWidth=1; ctx.stroke(); ctx.restore();
+  ctx.fillStyle='#fbfbf6'; rr(ctx,-cs*0.08,-cs*0.19,cs*0.16,cs*0.38,cs*0.03); ctx.fill(); ctx.strokeStyle='#8a9aa8'; ctx.lineWidth=1; ctx.stroke(); ctx.restore();
   // ゴツン！
   if(u<0.45){ const k=Math.min(1,u/0.06); ctx.save(); ctx.translate(P(Math.max(1.2,Math.min(G.L.W-1.2,c.x+c.dir*0.3))),Q(c.y<1.5?c.y+1.9:c.y-1.0)); ctx.scale(k,k); ctx.rotate(-0.15*c.dir);
     ctx.font=`900 ${cs*0.6}px sans-serif`; ctx.textAlign='center'; ctx.lineWidth=cs*0.12; ctx.strokeStyle='#fff'; ctx.strokeText('ゴツン！',0,0); ctx.fillStyle='#e0402a'; ctx.fillText('ゴツン！',0,0); ctx.restore(); }
@@ -1218,7 +1232,12 @@ function act(cmd){
   if(scene!=='play' || !G) return;
   const before=G.dir;
   input(G,cmd);
-  if(cmd==='turn' && G.dir!==before) SND.turn();
+  if(cmd==='turn' && G.dir!==before){
+    SND.turn();
+    // 雑巾を押さえたまま、体を部屋の広い側へ回す
+    turnFx = {t:0, old:before, sigma: (G.y < G.L.H/2) ? -before : before};
+    spawnSparkle(G.x, G.y+0.5, 2);
+  }
   if((cmd==='up'||cmd==='down') && G.status==='play') SND.sweep(1200,1700,0.06,0.12);
 }
 cv.addEventListener('pointerdown',e=>{
